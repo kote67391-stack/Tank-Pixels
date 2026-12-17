@@ -11,37 +11,44 @@ using T26Voxel;
 
 public static class BT2Design
 {
-    // ---- геометрия ходовой (по чертежу БТ-2 обр. 1932) ----
+    // ---- геометрия ходовой (замерена по чертежу БТ-2 обр. 1932; 1 воксель = 0.05 м) ----
     public const float WheelX = 18f;        // центр колёс по X (правый борт; левый = -18)
     public const float TrackX = 19.5f;      // центр гусеницы по X
 
-    // колёса с заднего на передний: маленькое ведущее, 4 больших катка (с неравными промежутками), маленькое направляющее
-    public static readonly float[] CZ = { -48f, -30.7f, -14f, 10.3f, 31.1f, 48.5f };
-    public static readonly float[] CY = { 12f, 8.8f, 8.8f, 8.8f, 8.8f, 12f };
-    public static readonly float[] CR = { 5.2f, 8.3f, 8.3f, 8.3f, 8.3f, 5.2f };   // радиус центральной линии гусеницы
-    public const float BigEdge = 7.8f, SmallEdge = 4.7f;
+    // колёса с заднего на передний: ведущее, 4 больших катка (неравные промежутки), направляющее
+    public static readonly float[] CZ = { -49.5f, -31.9f, -14.7f, 8.8f, 30.5f, 48.8f };
+    public static readonly float[] CY = { 11.3f, 8.5f, 8.5f, 8.5f, 8.5f, 12f };
+    public static readonly float[] CR = { 5.5f, 8f, 8f, 8f, 8f, 5f };            // радиус центральной линии гусеницы
+    public const float BigEdge = 7.5f, SmallEdge = 4.8f;
 
     // башня и пушка
-    public static readonly Vector3 TurretPivot = new Vector3(0f, 25f, 6f);          // положение башни (в координатах корпуса)
-    public static readonly Vector3 GunPivot = new Vector3(0f, 34f, 20f);            // ось ствола (в координатах корпуса)
-    public const float MuzzleZ = 22f;                                               // дульный срез от оси ствола
+    public static readonly Vector3 TurretPivot = new Vector3(0f, 29f, 9.5f);        // положение башни (в координатах корпуса)
+    public static readonly Vector3 GunPivot = new Vector3(0f, 35f, 22f);            // ось ствола (в координатах корпуса)
+    public const float MuzzleZ = 20f;                                               // дульный срез от оси ствола
 
     static int R(double v) { return (int)Math.Round(v, MidpointRounding.AwayFromZero); }
 
-    // профиль нижнего корпуса: клиновидный нос (в плане V) и скошенная корма
-    static int HalfW(int z) { return z > 34 ? Math.Max(4, 16 - R((z - 34) * 0.55)) : 16; }
-    static int HullBot(int z)
+    // ---- профиль бортов-крыльев (высота полки, низ стенки, внутренний край) ----
+    static int SlabTop(int z)
     {
-        if (z < -48) return 9 + R((-48 - z) * 0.9);
-        if (z > 38) return 9 + R((z - 38) * 0.2);
-        return 9;
+        if (z > 22) return 24 - R((z - 22) * 0.1);
+        if (z < -50) { int k = -50 - z; return 24 - R(k * k * 0.22); }
+        return 24;
     }
-    static int HullTop(int z)
+    static int SlabBot(int z)
     {
-        if (z < -48) return Math.Max(19 - R((-48 - z) * 0.7), HullBot(z) + 1);
-        if (z > 36) return Math.Max(19 - R((z - 36) * 0.15), HullBot(z) + 1);
-        return 19;
+        int t = SlabTop(z);
+        if (z > 33) return Math.Min(18, t - 4);
+        if (z < -50) return Math.Min(18, t - 3);
+        return 18;
     }
+    static int InnerX(int z)
+    {
+        if (z >= 46) return 9;
+        if (z >= 29) return R(9.4 + (46.4 - z) * 0.16);
+        return R(12.2 + (29 - z) * 0.4);
+    }
+    static int HwS(int z) { return z <= 22 ? 15 : 15 - R((z - 22) * 0.5); }
 
     // ------------------------------------------------------------------ КОРПУС
     public static VoxelModel BuildHull()
@@ -49,170 +56,186 @@ public static class BT2Design
         var m = new VoxelModel();
         const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
 
-        // нижний корпус: клиновидный нос, скошенная корма
-        for (int z = -55; z <= 55; z++)
-        {
-            int hw = HalfW(z);
-            m.Box(-hw, HullBot(z), z, hw, HullTop(z), z + 1, OLV);
-        }
-        // тёмные борта под крыльями
-        for (int z = -50; z <= 33; z++)
-        {
-            m.Box(-16, 9, z, -14, 18, z + 1, OLV_D);
-            m.Box(14, 9, z, 16, 18, z + 1, OLV_D);
-        }
-        // заклёпки по кромкам клина носа
-        for (int z = 38; z <= 54; z += 2)
-        {
-            int hw = HalfW(z), top = HullTop(z);
-            m.Set(-hw, top - 1, z, OLV_L);
-            m.Set(hw - 1, top - 1, z, OLV_L);
-        }
+        // тёмная начинка за колёсами
+        for (int z = -50; z < 34; z++) m.Box(-17, 11, z, 17, 22, z + 1, T26Design.TRK);
 
-        // длинные плоские крылья; спереди широко разнесены и загнуты вверх
-        for (int z = -52; z <= 58; z++)
+        // борта-крылья: тёмная стенка снаружи (закрывает верх катков) + полка сверху
+        int[] rim = { 0, 1, 1, 2, 3 };
+        for (int z = -56; z < 56; z++)
         {
-            int y0 = 19, y1 = 20, xo = 22;
-            if (z > 46) { int lift = (z - 46) / 3; y0 += lift; y1 += lift; xo = 22 - R((z - 46) * 0.4); }
-            if (z < -48) { y1 = 20 - R((-48 - z) * 0.5); y0 = y1 - 1; }
-            m.Box(16, y0, z, xo, y1, z + 1, OLV);
-            m.Box(-xo, y0, z, -16, y1, z + 1, OLV);
+            int top = SlabTop(z), bot = SlabBot(z);
+            int xi = z > 22 ? InnerX(z) : 15;
+            if (z < -50) xi = 15;
+            int xo = z >= 51 ? 22 - rim[z - 51] : 22;
+            m.Box(xi, top - 2, z, xo, top, z + 1, OLV);
+            m.Box(-xo, top - 2, z, -xi, top, z + 1, OLV);
+            m.Box(20, bot, z, xo, top - 2, z + 1, OLV_D);
+            m.Box(-xo, bot, z, -20, top - 2, z + 1, OLV_D);
+            if (z >= 54 || z <= -55)
+            {
+                m.Box(xi, top - 2, z, xo, top - 1, z + 1, OLV_L);
+                m.Box(-xo, top - 2, z, -xi, top - 1, z + 1, OLV_L);
+            }
         }
-        // кромка крыла светлее
-        m.Box(21, 19, -50, 22, 20, 46, OLV_L);
-        m.Box(-22, 19, -50, -21, 20, 46, OLV_L);
-
-        // боевое отделение: бортовая коробка со скошенным лбом
-        m.Box(-14, 19, -44, 14, 25, 14, OLV);
-        for (int z = 14; z <= 24; z++)
+        // кромка полки светлее
+        for (int z = -50; z < 50; z++)
         {
-            int top = 25 - R((z - 14) * 0.5);
-            if (top > 19) m.Box(-14, 19, z, 14, top, z + 1, OLV);
+            int t = SlabTop(z);
+            m.Set(21, t - 1, z, OLV_L); m.Set(-22, t - 1, z, OLV_L);
         }
-        // моторное отделение чуть выше, корма скошена
-        m.Box(-14, 25, -44, 14, 28, -28, OLV);
-        for (int k = 1; k <= 4; k++)
+        // пол между передними крыльями
+        for (int z = 33; z < 47; z++)
         {
-            int top = 28 - 2 * k;
-            if (top > 19) m.Box(-14, 19, -44 - k, 14, top, -43 - k, OLV);
+            int xi = InnerX(z);
+            m.Box(-xi, 12, z, xi, 14, z + 1, OLV_D);
         }
-        // швы и заклёпки по борту надстройки
-        m.Box(-14, 22, -44, -13, 23, 14, OLV_D);
-        m.Box(13, 22, -44, 14, 23, 14, OLV_D);
-        for (int z = -42; z <= 12; z += 3)
+        // клин носа (в плане V) с заклёпками по кромкам
+        for (int z = 33; z < 48; z++)
         {
-            m.Set(-14, 24, z, OLV_L); m.Set(13, 24, z, OLV_L);
-            m.Set(-14, 20, z, OLV_L); m.Set(13, 20, z, OLV_L);
+            int hw = Math.Max(4, R(10.1 - (z - 33) * 0.42));
+            int top = 24 - R((z - 33) * 0.55);
+            m.Box(-hw, 12, z, hw, top, z + 1, OLV);
+            m.Set(-hw, top - 1, z, OLV_L); m.Set(hw - 1, top - 1, z, OLV_L);
         }
+        m.Box(-4, 13, 48, -2, 15, 50, T26Design.RUST); m.Box(2, 13, 48, 4, 15, 50, T26Design.RUST);   // буксирные крюки
+        m.Box(7, 17, 40, 10, 19, 42, T26Design.LENS); m.Box(-10, 17, 40, -7, 19, 42, T26Design.LENS); // фары
 
-        // люк механика на лобовом листе
-        m.Box(-6, 19, 27, 6, 20, 35, OLV_L);
-        m.CylY(0f, 31f, 2.5f, 20, 21, OLV_D);
-        m.Box(-1, 20, 34, 1, 21, 35, T26Design.BLK);
+        // корма и скобы
+        m.Box(-15, 14, -52, 15, 24, -42, OLV);
+        foreach (int x0 in new[] { 9, 6, 2, -3, -9 }) m.Box(x0, 15, -56, x0 + 2, 22, -52, OLV_D);
 
-        // радиатор: чёрная сетка с рамкой на моторной крыше
-        m.Box(-13, 28, -40, 13, 29, -28, OLV_D);
-        m.Box(-12, 28, -39, 12, 29, -29, T26Design.GRL);
-        for (int z = -38; z <= -30; z += 2) m.Box(-12, 28, z, 12, 29, z + 1, T26Design.BLK);
-        // большой круглый колпак на крыше
-        m.CylY(0f, -15f, 3.5f, 25, 27, OLV_L);
-        m.CylY(0f, -15f, 2.2f, 27, 28, T26Design.STL);
-        // откидные люки на надстройке
-        m.Box(3, 25, -26, 13, 26, -3, OLV_L);
-        m.Box(-12, 25, -12, -5, 26, -5, OLV_L);
-        m.CylY(-8.5f, -8.5f, 1.8f, 26, 27, T26Design.STL);
-        // погон башни
-        m.CylY(0f, 6f, 13f, 24, 25, OLV_D);
-        // поручни на крыше
-        m.Box(-13, 26, -27, -12, 27, -3, T26Design.STL);
-        m.Box(12, 26, -27, 13, 27, -3, T26Design.STL);
-        foreach (int pz in new[] { -27, -4 })
+        // рубка: в плане клин спереди, лоб слегка наклонён, моторная крыша
+        for (int y = 24; y < 29; y++)
         {
-            m.Box(-13, 25, pz, -12, 26, pz + 1, T26Design.STL);
-            m.Box(12, 25, pz, 13, 26, pz + 1, T26Design.STL);
+            int zm = 32 - R((y - 24) * 0.4);
+            for (int z = -42; z < zm; z++)
+            {
+                int hw = HwS(z);
+                if (y == 28 && z >= -28 && z <= -3)
+                {
+                    m.Box(-hw, y, z, -8, y + 1, z + 1, OLV);
+                    m.Box(8, y, z, hw, y + 1, z + 1, OLV);
+                }
+                else m.Box(-hw, y, z, hw, y + 1, z + 1, OLV);
+            }
         }
-
-        // фары по углам носа, буксирные крюки
-        m.Box(7, 17, 43, 10, 19, 45, T26Design.LENS);
-        m.Box(-10, 17, 43, -7, 19, 45, T26Design.LENS);
-        m.Box(-5, 12, 55, -3, 14, 57, T26Design.RUST);
-        m.Box(3, 12, 55, 5, 14, 57, T26Design.RUST);
-
-        // глушитель - толстая труба поперёк кормы на скобах
-        m.CylX(17f, -54f, 0f, 3.2f, -13, 13, T26Design.RUST);
-        foreach (int bx in new[] { -10, 0, 10 })
-            m.Box(bx - 1, 13, -58, bx + 1, 21, -56, OLV_D);
+        for (int z = -40; z <= 30; z += 4)
+        {
+            int hw = HwS(z);
+            m.Set(-hw, 26, z, OLV_L); m.Set(hw - 1, 26, z, OLV_L);
+        }
+        for (int z = -28; z < -3; z++) { m.Set(8, 28, z, OLV_D); m.Set(-9, 28, z, OLV_D); }
+        // лобовая плита с люком механика
+        m.Box(-7, 28, 27, 6, 29, 31, OLV_L);
+        m.Set(-4, 28, 29, T26Design.STL); m.Set(3, 28, 29, T26Design.STL);
+        // радиатор: чёрная сетка в рамке, задняя кромка
+        m.Box(-12, 28, -42, 12, 29, -29, OLV_D);
+        m.Box(-11, 28, -41, 11, 29, -30, T26Design.GRL);
+        for (int z = -41; z < -30; z += 2) m.Box(-11, 28, z, 11, 29, z + 1, T26Design.BLK);
+        m.Box(0, 28, -41, 1, 29, -30, OLV_D);
+        m.Box(-13, 29, -43, 13, 31, -41, OLV);
+        // круглый колпак на крыше
+        m.CylY(0f, -15.1f, 3.2f, 28, 30, OLV_L);
+        m.CylY(0f, -15.1f, 2f, 30, 31, T26Design.STL);
+        // поручни
+        foreach (int sx in new[] { -14, 13 })
+        {
+            m.Box(sx, 30, -28, sx + 1, 31, -3, T26Design.STL);
+            foreach (int pz in new[] { -28, -16, -4 }) m.Box(sx, 29, pz, sx + 1, 30, pz + 1, T26Design.STL);
+        }
+        // глушитель поперёк кормы
+        m.CylX(22.5f, -46.3f, 0f, 4.2f, -14, 14, T26Design.RUST);
+        foreach (int bx in new[] { -10, 0, 10 }) m.Box(bx - 1, 20, -50, bx + 1, 28, -49, OLV_D);
 
         T26Design.Weather(m, 0);
         return m;
     }
 
     // ------------------------------------------------------------------ БАШНЯ
-    // низкая клёпаная башня: корма вертикальная, лоб скошен; сверху белая окраска
+    // цилиндр R=11.6 (диаметр как на чертеже), корма вертикальная, лоб со скошенной крышей, верх белый
+    const float TR = 11.6f, TCZ = 9.5f;
+    static int TurTop(int z) { return z > 13 ? 41 - R((z - 13) * 0.3) : 41; }
+
     public static VoxelModel BuildTurret()
     {
         var m = new VoxelModel();
-        const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
-        for (int y = 25; y < 39; y++)
-        {
-            float s = y <= 30 ? 0f : (y - 30) * 0.3f;
-            m.CylY(0f, 6f - s, 12f - s, y, y + 1, y >= 36 ? T26Design.WHT : OLV);
-        }
-        m.CylY(0f, 6f, 12.6f, 25, 26, OLV_D);                       // фланец у погона
-        // два пояса заклёпок
-        foreach (int ry in new[] { 27, 33 })
-        {
-            float s = ry <= 30 ? 0f : (ry - 30) * 0.3f;
-            float rr = 12f - s - 0.6f, cz = 6f - s;
-            for (int i = 0; i < 24; i++)
+        const int OLV = T26Design.OLV, OLV_D = T26Design.OLV_D;
+        for (int x = -13; x < 13; x++)
+            for (int z = -4; z < 24; z++)
             {
-                float a = i * 2f * (float)Math.PI / 24f;
-                m.Set((int)Math.Floor(rr * Math.Sin(a)), ry, (int)Math.Floor(cz + rr * Math.Cos(a)), OLV_L);
+                float dx = x + 0.5f, dz = z + 0.5f - TCZ;
+                if (dx * dx + dz * dz > TR * TR) continue;
+                int yt = TurTop(z);
+                for (int y = 29; y < yt; y++)
+                {
+                    bool white = y >= 37 || (z > 14 && y >= 35);
+                    m.Set(x, y, z, white ? T26Design.WHT : OLV);
+                }
+            }
+        m.CylY(0f, TCZ, 12.2f, 29, 30, OLV_D);                       // фланец у погона
+        // три пояса заклёпок
+        foreach (int ry in new[] { 31, 34, 39 })
+        {
+            float rr = TR - 0.4f;
+            for (int i = 0; i < 36; i++)
+            {
+                float a = i * 2f * (float)Math.PI / 36f;
+                int x = (int)Math.Floor(rr * Math.Sin(a)), z = (int)Math.Floor(TCZ + rr * Math.Cos(a));
+                if (m.Has(x, ry, z)) m.Set(x, ry, z, OLV_D);
             }
         }
-        // люки на крыше: прямоугольный и круглый
-        m.Box(1, 39, -3, 8, 40, 5, OLV);
-        m.Box(1, 40, -3, 8, 41, -2, OLV_D);
-        m.CylY(-5f, -1f, 2.3f, 39, 40, T26Design.STL);
+        // верхняя точка колонки (для рисунка люков на крыше)
+        System.Func<int, int, int> topY = (x, z) =>
+        {
+            for (int y = 45; y > 28; y--) if (m.Has(x, y, z)) return y;
+            return -1;
+        };
+        // прямоугольный люк (рамка) и круглый люк слева-спереди
+        for (int x = -2; x < 8; x++)
+            for (int z = -2; z < 10; z++)
+                if (x == -2 || x == 7 || z == -2 || z == 9) { int y = topY(x, z); if (y >= 0) m.Set(x, y, z, OLV_D); }
+        for (int x = -12; x < 2; x++)
+            for (int z = 8; z < 22; z++)
+            {
+                double d = Math.Sqrt((x + 0.5 + 6.6) * (x + 0.5 + 6.6) + (z + 0.5 - 15.0) * (z + 0.5 - 15.0));
+                if (d >= 2.0 && d <= 2.8) { int y = topY(x, z); if (y >= 0) m.Set(x, y, z, OLV_D); }
+            }
         // курсовой пулемёт справа от орудия
-        m.Box(7, 31, 11, 10, 35, 15, OLV_D);
-        m.Box(8, 33, 15, 9, 34, 22, OLV_D);
-        // смотровая щель
-        m.Box(-9, 33, 10, -7, 34, 12, T26Design.BLK);
+        m.Box(7, 32, 17, 10, 35, 19, OLV_D);
+        m.Box(8, 33, 19, 9, 34, 27, OLV_D);
 
         T26Design.Weather(m, 0);
-        // красная звезда на бортах башни
+        // красные звёзды на бортах башни
         string[] star = { "00100", "11111", "01110", "01110", "11011" };
         m.Recolor((p, c) =>
         {
-            if (c != OLV) return -1;
-            if (p.z < 3 || p.z > 7 || p.y < 30 || p.y > 34) return -1;
-            if (Math.Abs(p.x + 0.5f) < 9.6f) return -1;
-            return star[34 - p.y][p.z - 3] == '1' ? T26Design.RED : -1;
+            if (p.z < 2 || p.z > 6 || p.y < 36 || p.y > 40) return -1;
+            if (Math.Abs(p.x + 0.5f) < 9.4f) return -1;
+            return star[40 - p.y][p.z - 2] == '1' ? T26Design.RED : -1;
         });
         return m;
     }
 
-    // ------------------------------------------------------------------ ПУШКА
+    // ------------------------------------------------------------------ ПУШКА (ось на GunPivot)
     public static VoxelModel BuildGun()
     {
         var m = new VoxelModel();
-        m.Box(-4, 31, 14, 4, 37, 23, T26Design.OLV_D);                     // маска орудия
-        m.Box(-4, 36, 14, 4, 37, 23, T26Design.OLV);
-        m.Box(-2, 32, 23, 2, 36, 28, T26Design.OLV);                       // кожух
-        m.Box(-1, 33, 28, 1, 35, 40, T26Design.OLV_D);                     // тонкий ствол
-        m.Box(-1, 33, 40, 1, 35, 42, T26Design.BLK);                       // дульный срез
+        m.Box(-3, 32, 19, 3, 37, 26, T26Design.OLV_D);                     // маска орудия
+        m.Box(-3, 36, 19, 3, 37, 26, T26Design.OLV);
+        m.Box(-2, 33, 26, 2, 37, 28, T26Design.OLV);                       // кожух
+        m.Box(-1, 34, 28, 1, 36, 41, T26Design.OLV_D);                     // тонкий ствол
+        m.Box(-1, 34, 41, 1, 36, 42, T26Design.BLK);                       // дульный срез
         return m;
     }
 
     // ------------------------------------------------------------------ КОЛЁСА
-    // большой каток: тёмная резиновая шина, 8 спиц, ступица
+    // большой каток: тёмная шина, обод, 8 спиц, ступица
     public static VoxelModel BuildBigWheel()
     {
         var m = new VoxelModel();
         float Rw = BigEdge;
-        m.CylX(0f, 0f, Rw - 2.2f, Rw, -1, 2, T26Design.TIRE);              // шина
-        m.CylX(0f, 0f, Rw - 3.2f, Rw - 2.2f, 0, 2, T26Design.WHL);         // обод
+        m.CylX(0f, 0f, Rw - 2.2f, Rw, -1, 2, T26Design.TIRE);
+        m.CylX(0f, 0f, Rw - 3.2f, Rw - 2.2f, 0, 2, T26Design.WHL);
         int ri = (int)Math.Ceiling(Rw) + 1;
         for (int y = -ri; y < ri; y++)
             for (int z = -ri; z < ri; z++)
@@ -224,13 +247,11 @@ public static class BT2Design
                 {
                     float ang = sp * (float)Math.PI / 4f + 0.2f;
                     float dy = (float)Math.Sin(ang), dz = (float)Math.Cos(ang);
-                    float along = py * dy + pz * dz;
-                    float perp = Math.Abs(py * dz - pz * dy);
-                    if (along > 0f && perp <= 0.9f) { m.Set(0, y, z, T26Design.WHL); m.Set(1, y, z, T26Design.WHL); }
+                    if (py * dy + pz * dz > 0f && Math.Abs(py * dz - pz * dy) <= 0.9f) { m.Set(0, y, z, T26Design.WHL); m.Set(1, y, z, T26Design.WHL); }
                 }
             }
-        m.CylX(0f, 0f, 0f, 2.6f, -1, 2, T26Design.WHL);                    // ступица
-        m.CylX(0f, 0f, 0f, 1.6f, 2, 3, T26Design.HUB);                     // колпак
+        m.CylX(0f, 0f, 0f, 2.6f, -1, 2, T26Design.WHL);
+        m.CylX(0f, 0f, 0f, 1.6f, 2, 3, T26Design.HUB);
         return m;
     }
 
@@ -296,15 +317,17 @@ public static class T26Layout
         if (variant == 1)
             return new[]
             {
-                Z(-1, 0, 0f, 14f, 2f, 32f, 10f, 112f),          // нижний корпус
-                Z(-1, 0, 0f, 22f, -7f, 28f, 6f, 42f),           // боевое отделение
-                Z(4, 0, 0f, 23.5f, -38f, 28f, 9f, 20f),         // двигатель сзади
-                Z(3, 0, -11.5f, 22f, -8f, 5f, 6f, 36f),         // боеукладка: борта надстройки
-                Z(3, 0, 11.5f, 22f, -8f, 5f, 6f, 36f),
+                Z(-1, 0, 0f, 16.5f, 0f, 30f, 11f, 104f),        // нижний корпус
+                Z(-1, 0, -18.5f, 21f, -2f, 7f, 6f, 102f),       // борта-крылья
+                Z(-1, 0, 18.5f, 21f, -2f, 7f, 6f, 102f),
+                Z(-1, 0, 0f, 26.5f, 2f, 30f, 5f, 60f),          // боевое отделение
+                Z(4, 0, 0f, 26f, -39f, 30f, 8f, 22f),           // двигатель сзади
+                Z(3, 0, -11.5f, 26.5f, -8f, 7f, 5f, 36f),       // боеукладка: борта надстройки
+                Z(3, 0, 11.5f, 26.5f, -8f, 7f, 5f, 36f),
                 Z(0, 0, -19.5f, 9f, 0.3f, 5f, 18f, 108f),       // гусеницы
                 Z(0, 0, 19.5f, 9f, 0.3f, 5f, 18f, 108f),
-                Z(2, 1, 0f, 7f, 2f, 24f, 14f, 28f),             // башня
-                Z(1, 2, 0f, 0f, 11f, 5f, 5f, 22f),              // пушка
+                Z(2, 1, 0f, 6.2f, 2f, 24f, 12.5f, 27.5f),       // башня (локально от погона)
+                Z(1, 2, 0f, 0f, 10f, 6f, 6f, 22f),              // пушка (локально от оси)
             };
         return new[]
         {
@@ -323,7 +346,7 @@ public static class T26Layout
     // общая коробка вокруг танка (столкновения с другими танками и обломками)
     public static void Body(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 1) { center = new Vector3(0f, 21f, 1f); size = new Vector3(46f, 42f, 118f); }
+        if (variant == 1) { center = new Vector3(0f, 21f, 0f); size = new Vector3(46f, 42f, 114f); }
         else { center = new Vector3(0f, 23f, 0f); size = new Vector3(48f, 46f, 90f); }
     }
 
@@ -332,8 +355,8 @@ public static class T26Layout
     {
         if (variant == 1)
         {
-            centers = new[] { new Vector3(0f, 14f, 2f), new Vector3(0f, 22f, -7f), new Vector3(0f, 23.5f, -38f), new Vector3(-19.5f, 9f, 0.3f), new Vector3(19.5f, 9f, 0.3f) };
-            sizes = new[] { new Vector3(32f, 10f, 112f), new Vector3(28f, 6f, 42f), new Vector3(28f, 9f, 20f), new Vector3(5f, 18f, 108f), new Vector3(5f, 18f, 108f) };
+            centers = new[] { new Vector3(0f, 17.5f, 0f), new Vector3(0f, 26.5f, -4f), new Vector3(0f, 26f, -39f), new Vector3(-19.5f, 9f, 0.3f), new Vector3(19.5f, 9f, 0.3f) };
+            sizes = new[] { new Vector3(44f, 13f, 108f), new Vector3(30f, 5f, 64f), new Vector3(30f, 8f, 22f), new Vector3(5f, 18f, 108f), new Vector3(5f, 18f, 108f) };
             return;
         }
         centers = new[] { new Vector3(0f, 15f, 11f), new Vector3(0f, 26.5f, 1.5f), new Vector3(0f, 18f, -26.5f), new Vector3(-22f, 12.5f, 0f), new Vector3(22f, 12.5f, 0f) };
@@ -343,7 +366,7 @@ public static class T26Layout
     // коробка башни (в её локальных координатах)
     public static void TurretBox(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 1) { center = new Vector3(0f, 7f, 2f); size = new Vector3(24f, 14f, 28f); }
+        if (variant == 1) { center = new Vector3(0f, 6.2f, 2f); size = new Vector3(24f, 12.5f, 27.5f); }
         else { center = new Vector3(0f, 6.5f, -5f); size = new Vector3(28f, 13f, 40f); }
     }
 }
