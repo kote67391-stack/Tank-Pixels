@@ -1026,8 +1026,8 @@ public class T26Tank : MonoBehaviour
         if (variant == 1)
         {
             // БТ-2: провисшая верхняя ветка лежит на больших катках, перед танком валяются звенья
-            chainZ = new float[] { p2z, p2z + 8f, -32f, 30f, 40f, 47f, 54f, 160f };
-            chainY = new float[] { p2y, 14.8f, 15.8f, 15.8f, 13f, 6f, 0.9f, 0.9f };
+            chainZ = new float[] { p2z, p2z + 8f, -31f, 31f, 40f, 47f, 54f, 160f };
+            chainY = new float[] { p2y, 16.8f, 17.6f, 17.6f, 14.5f, 7f, 0.9f, 0.9f };
         }
         else
         {
