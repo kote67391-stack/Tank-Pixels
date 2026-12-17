@@ -913,7 +913,7 @@ public class T26Hangar : MonoBehaviour
         {
             Fill(panel, new Color(0.08f, 0.09f, 0.1f, 0.95f));
             Fill(new Rect(panel.x, panel.y, 4f, panel.height), orange);
-            Outlined(new Rect(panel.x + 20f, panel.y + 14f, iw - 30f, h * 0.06f), sn.name, big, Color.white);
+            Outlined(new Rect(panel.x + 20f, panel.y + 6f, iw - 30f, h * 0.12f), sn.name, big, Color.white);
             Outlined(new Rect(panel.x + 20f, panel.y + 14f + h * 0.095f, iw - 30f, h * 0.04f), sn.type, mid, orange);
             var ds = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft };
             Outlined(new Rect(panel.x + 20f, panel.y + h * 0.22f, iw - 40f, h * 0.30f), sn.desc, ds, new Color(1f, 1f, 1f, 0.85f));
