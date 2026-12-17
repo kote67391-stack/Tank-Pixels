@@ -353,7 +353,7 @@ public class T26Controller : MonoBehaviour
         }
 
         // корпус
-        float half = T26Design.TrackX * tank.voxelSize;
+        float half = tank.TrackHalfWidth;
         float turnMps = inH * turnSpeed * Mathf.Deg2Rad * half;
         T26Drive.Step(transform, ref trackL, ref trackR, inV * moveSpeed + turnMps, inV * moveSpeed - turnMps, acceleration, half, dt, hp);
 

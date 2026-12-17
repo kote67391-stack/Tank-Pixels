@@ -53,9 +53,9 @@ public class T26Hangar : MonoBehaviour
     static readonly TNode[] Nodes =
     {
         new TNode { id = "t26", name = "Т-26", type = "Лёгкий танк", parent = null, cost = 0, col = 0, row = 0.5f,
-            desc = "Основа всего дерева. Надёжный лёгкий танк с пушкой 45 мм. Единственный танк, доступный в игре сейчас." },
-        new TNode { id = "bt7", name = "БТ-7", type = "Быстрый лёгкий танк", parent = "t26", cost = 600, col = 1, row = 0.18f,
-            desc = "Очень быстрый танк с пушкой 45 мм. Слабая броня, зато можно быстро заходить в борт и в корму." },
+            desc = "Основа всего дерева. Надёжный лёгкий танк с пушкой 45 мм. Можно взять в бой с самого начала." },
+        new TNode { id = "bt2", name = "БТ-2", type = "Быстрый лёгкий танк", parent = "t26", cost = 600, col = 1, row = 0.18f,
+            desc = "Колёсно-гусеничный скоростной танк с цилиндрической башней и скошенным лбом. В бою работает так же, как Т-26: те же модули, броня и ремонт." },
         new TNode { id = "t28", name = "Т-28", type = "Средний танк", parent = "t26", cost = 800, col = 1, row = 0.5f,
             desc = "Тяжёлый и неповоротливый, но с серьёзной бронёй и мощной пушкой. Танк для прорыва." },
         new TNode { id = "at2", name = "АТ-2", type = "Истребитель танков", parent = "t26", cost = 700, col = 1, row = 0.82f,
@@ -63,6 +63,10 @@ public class T26Hangar : MonoBehaviour
         new TNode { id = "t34", name = "Т-34", type = "Средний танк", parent = "t28", cost = 1400, col = 2, row = 0.5f,
             desc = "Следующая ступень после Т-28: хорошая броня под наклоном, быстрый ход и сильная пушка." },
     };
+
+    // какие танки уже можно взять в бой: id -> вариант модели (0 = Т-26, 1 = БТ-2)
+    static int PlayableVariant(string id) { return id == "t26" ? 0 : (id == "bt2" ? 1 : -1); }
+    public static int Selected { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26sel", 0), 0, 1); } }
 
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
@@ -168,7 +172,17 @@ public class T26Hangar : MonoBehaviour
         {
             if (stageT >= 0.45f)
             {
-                if (pc != null) Paint(pc.GetComponent<T26Tank>(), Camo);
+                if (pc != null)
+                {
+                    var pt = pc.GetComponent<T26Tank>();
+                    if (pt != null && pt.variant != Selected)
+                    {
+                        pt.SetVariant(Selected);
+                        var ph = pc.GetComponent<T26Health>();
+                        if (ph != null) ph.RebuildForVariant();
+                    }
+                    Paint(pt, Camo);
+                }
                 Cleanup();
                 Release();
                 stage = Stage.FadeIn; stageT = 0f;
@@ -331,6 +345,7 @@ public class T26Hangar : MonoBehaviour
             g.transform.SetParent(battleRoot.transform, false);
             g.transform.position = Bo + homes[i];
             var tk = g.AddComponent<T26Tank>();
+            tk.SetVariant(i == 1 || i == 2 ? 1 : 0);   // в битве на экране загрузки участвуют и Т-26, и БТ-2
             Paint(tk, teams[i]);
             var b = new BTank { t = tk, team = teams[i], home = homes[i], ph = i * 1.7f, nextShot = 1.2f + i * 0.9f };
             b.gunRest = tk.Gun != null ? tk.Gun.localPosition : Vector3.zero;
@@ -726,6 +741,7 @@ public class T26Hangar : MonoBehaviour
         tg.transform.SetParent(root.transform, false);
         tg.transform.position = C + new Vector3(0f, 0.27f, 0f);
         tank = tg.AddComponent<T26Tank>();
+        tank.SetVariant(Selected);
         SetLayer(root);
 
         // камера (рисует в текстуру, текстура выводится поверх всего экрана)
@@ -897,15 +913,26 @@ public class T26Hangar : MonoBehaviour
         {
             Fill(panel, new Color(0.08f, 0.09f, 0.1f, 0.95f));
             Fill(new Rect(panel.x, panel.y, 4f, panel.height), orange);
-            Outlined(new Rect(panel.x + 20f, panel.y + 14f, iw - 30f, h * 0.06f), sn.name, big, Color.white);
+            Outlined(new Rect(panel.x + 20f, panel.y + 6f, iw - 30f, h * 0.12f), sn.name, big, Color.white);
             Outlined(new Rect(panel.x + 20f, panel.y + 14f + h * 0.095f, iw - 30f, h * 0.04f), sn.type, mid, orange);
             var ds = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft };
             Outlined(new Rect(panel.x + 20f, panel.y + h * 0.22f, iw - 40f, h * 0.30f), sn.desc, ds, new Color(1f, 1f, 1f, 0.85f));
-            string note = sn.id == "t26" ? "Доступен в бою" : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
+            string note = PlayableVariant(sn.id) >= 0 ? (sdone ? "Доступен в бою" : "После изучения можно взять в бой") : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
             Outlined(new Rect(panel.x + 20f, panel.yMax - h * 0.215f, iw - 40f, h * 0.05f), note, ds, new Color(1f, 1f, 1f, 0.55f));
         }
         Rect rb = new Rect(panel.x + 20f, panel.yMax - h * 0.13f, iw - 40f, h * 0.085f);
-        if (sdone)
+        int pv = PlayableVariant(sn.id);
+        if (sdone && pv >= 0)
+        {
+            bool chosen = Selected == pv;
+            if (Btn(rb, chosen ? "ВЫБРАН" : "ВЫБРАТЬ ТАНК", !chosen, chosen, orange, mid))
+            {
+                PlayerPrefs.SetInt("T26sel", pv);
+                PlayerPrefs.Save();
+                if (tank != null) { tank.SetVariant(pv); Paint(tank, Camo); }
+            }
+        }
+        else if (sdone)
         {
             Btn(rb, "ИЗУЧЕН", false, false, orange, mid);
         }

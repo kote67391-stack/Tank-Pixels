@@ -170,7 +170,7 @@ namespace T26Voxel
     //   рикошет    - такая же, но меньше и вытянута вдоль полёта, дальше по ходу тонкая царапина
     public static class T26Dents
     {
-        static VoxelModel hullM, turretM, gunM;
+        static readonly VoxelModel[] hullMs = new VoxelModel[2], turretMs = new VoxelModel[2], gunMs = new VoxelModel[2];
         static readonly Vector3 PivotHull = Vector3.zero, PivotTurret = new Vector3(0f, 31f, 2f), PivotGun = new Vector3(0f, 7f, 16f);
 
         struct P { public float h, w, jx, jy; public int pal; }
@@ -243,12 +243,25 @@ namespace T26Voxel
         }
 
         // part: корпус (kind 0, это T26_Model), башня (1) или ствол (2). hitWorld/dirWorld - место и направление снаряда.
-        public static GameObject Make(T26HitResult kind, int partKind, Transform part, Vector3 hitWorld, Vector3 dirWorld, Material mat, float vs)
+        public static GameObject Make(T26HitResult kind, int partKind, Transform part, Vector3 hitWorld, Vector3 dirWorld, Material mat, float vs, int variant = 0)
         {
             VoxelModel m; Vector3 pivot;
-            if (partKind == 1) { if (turretM == null) turretM = T26Design.BuildTurret(); m = turretM; pivot = PivotTurret; }
-            else if (partKind == 2) { if (gunM == null) gunM = T26Design.BuildGun(); m = gunM; pivot = PivotGun; }
-            else { if (hullM == null) hullM = T26Design.BuildHull(); m = hullM; pivot = PivotHull; }
+            int vi = variant == 1 ? 1 : 0;
+            if (partKind == 1)
+            {
+                if (turretMs[vi] == null) turretMs[vi] = vi == 1 ? BT2Design.BuildTurret() : T26Design.BuildTurret();
+                m = turretMs[vi]; pivot = vi == 1 ? BT2Design.TurretPivot : PivotTurret;
+            }
+            else if (partKind == 2)
+            {
+                if (gunMs[vi] == null) gunMs[vi] = vi == 1 ? BT2Design.BuildGun() : T26Design.BuildGun();
+                m = gunMs[vi]; pivot = vi == 1 ? BT2Design.GunPivot : PivotGun;
+            }
+            else
+            {
+                if (hullMs[vi] == null) hullMs[vi] = vi == 1 ? BT2Design.BuildHull() : T26Design.BuildHull();
+                m = hullMs[vi]; pivot = PivotHull;
+            }
 
             Vector3 d = part.InverseTransformDirection(dirWorld).normalized;
             Vector3 o = part.InverseTransformPoint(hitWorld) / vs + pivot;
@@ -830,14 +843,16 @@ namespace T26Voxel
         void OnEnable() { if (!All.Contains(this)) All.Add(this); }
         void OnDisable() { All.Remove(this); }
 
-        public static T26Body Make(Transform root, bool isWreck, float vs)
+        public static T26Body Make(Transform root, bool isWreck, float vs, int variant = 0)
         {
+            Vector3 bcen, bsz;
+            T26Layout.Body(variant, out bcen, out bsz);
             var go = new GameObject("T26_Body");
             go.transform.SetParent(root, false);
             var bc = go.AddComponent<BoxCollider>();
             bc.isTrigger = true;
-            bc.center = new Vector3(0f, 23f, 0f) * vs;
-            bc.size = new Vector3(48f, 46f, 90f) * vs;   // высота с башней
+            bc.center = bcen * vs;
+            bc.size = bsz * vs;   // высота с башней
             var b = go.AddComponent<T26Body>();
             b.root = root; b.wreck = isWreck; b.col = bc;
             return b;
@@ -1223,7 +1238,8 @@ namespace T26Voxel
         void BuildZones()
         {
             float vs = tank != null ? tank.voxelSize : 0.05f;
-            T26Body.Make(transform, false, vs);
+            int variant = tank != null ? tank.variant : 0;
+            T26Body.Make(transform, false, vs, variant);
             if (GetComponent<T26Suspension>() == null) gameObject.AddComponent<T26Suspension>();
             if (GetComponent<Collider>() != null) return;   // у танка уже есть свой коллайдер
 
@@ -1236,24 +1252,26 @@ namespace T26Voxel
                 return;
             }
 
-            // корпус (просто HP)
-            Zone(transform, -1, new Vector3(0f, 15f, 11f), new Vector3(38f, 14f, 48f), vs);       // нижний корпус (перед и середина)
-            Zone(transform, -1, new Vector3(0f, 26.5f, 1.5f), new Vector3(24f, 9f, 29f), vs);     // надстройка (центр)
+            // Танк состоит из нескольких невидимых коробок. Какая коробка поймала снаряд - тот модуль и задет.
+            // Боеукладка - только борта надстройки, то есть только бок. Раскладка у каждого танка своя (T26Layout).
+            foreach (var z in T26Layout.Zones(variant))
+            {
+                Transform parent = z.owner == 1 ? tank.Turret : (z.owner == 2 ? tank.Gun : transform);
+                Zone(parent, z.mod, z.center, z.size, vs);
+            }
+        }
 
-            // двигатель: моторный отсек сзади (бьётся с кормы и сверху)
-            Zone(transform, ModEngine, new Vector3(0f, 18f, -26.5f), new Vector3(38f, 20f, 27f), vs);
-
-            // боеукладка: борта надстройки
-            Zone(transform, ModAmmo, new Vector3(-15.5f, 26.5f, 1.5f), new Vector3(7f, 9f, 29f), vs);
-            Zone(transform, ModAmmo, new Vector3(15.5f, 26.5f, 1.5f), new Vector3(7f, 9f, 29f), vs);
-
-            // гусеницы
-            Zone(transform, ModTrack, new Vector3(-22f, 12.5f, 0f), new Vector3(6f, 25f, 92f), vs);
-            Zone(transform, ModTrack, new Vector3(22f, 12.5f, 0f), new Vector3(6f, 25f, 92f), vs);
-
-            // башня и пушка двигаются вместе с самой башней и пушкой
-            Zone(tank.Turret, ModTurret, new Vector3(0f, 6.5f, -5f), new Vector3(28f, 13f, 40f), vs);
-            Zone(tank.Gun, ModGun, new Vector3(0f, 0f, 13f), new Vector3(8f, 8f, 26f), vs);
+        // смена танка на лету (ангар): убираем старые зоны и строим новые под новую модель
+        public void RebuildForVariant()
+        {
+            foreach (var z in GetComponentsInChildren<T26HitZone>(true))
+                if (z != null && z.transform.parent == transform) Destroy(z.gameObject);
+            foreach (var bd in GetComponentsInChildren<T26Body>(true))
+                if (bd != null) Destroy(bd.gameObject);
+            foreach (var d in decals) if (d != null) Destroy(d);
+            decals.Clear();
+            tankMat = null;
+            BuildZones();
         }
 
         void AddDecal(T26HitResult res, RaycastHit hit, Vector3 shellDir, int module)
@@ -1277,7 +1295,7 @@ namespace T26Voxel
             }
             if (tankMat == null) return;
 
-            GameObject d = T26Dents.Make(res, kind, part, hit.point, shellDir, tankMat, tank.voxelSize);
+            GameObject d = T26Dents.Make(res, kind, part, hit.point, shellDir, tankMat, tank.voxelSize, tank.variant);
             if (d == null) return;
 
             // новый след заменяет старые рядом с собой: наложение двух следов давало мерцание (совпадающие грани кубиков)
@@ -1701,8 +1719,8 @@ namespace T26Voxel
             {
                 var solid = new GameObject("WreckSolid");
                 solid.transform.SetParent(wreck.transform, false);
-                Vector3[] cs = { new Vector3(0f,15f,11f), new Vector3(0f,26.5f,1.5f), new Vector3(0f,18f,-26.5f), new Vector3(-22f,12.5f,0f), new Vector3(22f,12.5f,0f) };
-                Vector3[] sz = { new Vector3(38f,14f,48f), new Vector3(24f,9f,29f), new Vector3(38f,20f,27f), new Vector3(6f,25f,92f), new Vector3(6f,25f,92f) };
+                Vector3[] cs, sz;
+                T26Layout.Solids(tank != null ? tank.variant : 0, out cs, out sz);
                 for (int i = 0; i < cs.Length; i++)
                 {
                     var bc0 = solid.AddComponent<BoxCollider>();
@@ -1710,7 +1728,7 @@ namespace T26Voxel
                 }
                 var rb0 = wreck.AddComponent<Rigidbody>();
                 rb0.isKinematic = true;
-                T26Body.Make(wreck.transform, true, vs);
+                T26Body.Make(wreck.transform, true, vs, tank != null ? tank.variant : 0);
             }
         var w = wreck.AddComponent<T26Wreck>();
             w.life = wreckLifetime;
@@ -1726,8 +1744,10 @@ namespace T26Voxel
                 var rb = turret.gameObject.AddComponent<Rigidbody>();
                 rb.mass = 8f;
                 var bc = turret.gameObject.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0f, 6f, -4f) * vs;
-                bc.size = new Vector3(28f, 14f, 44f) * vs;
+                Vector3 blCen, blSz;
+                T26Layout.TurretBox(tank != null ? tank.variant : 0, out blCen, out blSz);
+                bc.center = blCen * vs;
+                bc.size = blSz * vs;
                 float k = vs / 0.05f;
                 rb.AddForce(new Vector3(Random.Range(-3f, 3f), Random.Range(7f, 10f), Random.Range(-3f, 3f)) * (Mathf.Sqrt(k) * (forceBlow ? 1.4f : 1f)), ForceMode.VelocityChange);
                 rb.AddTorque(Random.onUnitSphere * Random.Range(2f, 5f), ForceMode.VelocityChange);
@@ -1739,8 +1759,10 @@ namespace T26Voxel
             else if (turret != null)
             {
                 var tbc = turret.gameObject.AddComponent<BoxCollider>();
-                tbc.center = new Vector3(0f, 6.5f, -5f) * vs;
-                tbc.size = new Vector3(28f, 13f, 40f) * vs;
+                Vector3 tbCen, tbSz;
+                T26Layout.TurretBox(tank != null ? tank.variant : 0, out tbCen, out tbSz);
+                tbc.center = tbCen * vs;
+                tbc.size = tbSz * vs;
             }
         }
 
@@ -2228,7 +2250,7 @@ namespace T26Voxel
             bool wantRepair = me != null && me.AnyBroken && (target == null || tdist > attackRange * 0.9f);
             if (wantRepair) { desired = 0f; steer = 0f; }
 
-            float half = T26Design.TrackX * tank.voxelSize;
+            float half = tank.TrackHalfWidth;
             float turnMps = steer * turnSpeed * Mathf.Deg2Rad * half;
             T26Drive.Step(transform, ref trackL, ref trackR, desired + turnMps, desired - turnMps, 6f, half, dt, me);
 
