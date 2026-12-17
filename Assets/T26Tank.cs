@@ -791,9 +791,9 @@ public class T26Tank : MonoBehaviour
         Mesh btSmall1 = null, btSmall2 = null, btBig = null;
         if (bt)
         {
-            btSmall1 = CachedMesh("Sprocket", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 6), Vector3.zero);
-            btSmall2 = CachedMesh("Idler", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 5), Vector3.zero);
-            btBig = CachedMesh("RoadWheel", BT2Design.BuildBigWheel, Vector3.zero);
+            btSmall1 = CachedMesh("BtSprocket", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 6), Vector3.zero);
+            btSmall2 = CachedMesh("BtIdler", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 5), Vector3.zero);
+            btBig = CachedMesh("BtRoadWheel", BT2Design.BuildBigWheel, Vector3.zero);
         }
 
         wheels.Clear();
