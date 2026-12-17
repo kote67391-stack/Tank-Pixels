@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using T26Voxel;
 
 public static class BT2Design
 {
