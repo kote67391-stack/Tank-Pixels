@@ -12,7 +12,7 @@ using T26Voxel;
 public static class BT2Design
 {
     // ---- геометрия ходовой (замерена по чертежу БТ-2 обр. 1932; 1 воксель = 0.05 м) ----
-    public const float WheelX = 18f;        // центр колёс по X (правый борт; левый = -18)
+    public const float WheelX = 19.5f;        // центр колёс по X (правый борт; левый = -18)
     public const float TrackX = 19.5f;      // центр гусеницы по X
 
     // колёса с заднего на передний: ведущее, 4 больших катка (неравные промежутки), направляющее
@@ -229,29 +229,29 @@ public static class BT2Design
     }
 
     // ------------------------------------------------------------------ КОЛЁСА
-    // большой каток: тёмная шина, обод, 8 спиц, ступица
+    // большой каток: резиновая шина, тонкий обод, 6 тонких спиц (между ними просвет), ступица с колпаком
     public static VoxelModel BuildBigWheel()
     {
         var m = new VoxelModel();
         float Rw = BigEdge;
-        m.CylX(0f, 0f, Rw - 2.2f, Rw, -1, 2, T26Design.TIRE);
-        m.CylX(0f, 0f, Rw - 3.2f, Rw - 2.2f, 0, 2, T26Design.WHL);
+        m.CylX(0f, 0f, Rw - 1.5f, Rw, -1, 2, T26Design.TRK_L);              // шина
+        m.CylX(0f, 0f, Rw - 2.4f, Rw - 1.5f, 0, 2, T26Design.WHL);          // обод
         int ri = (int)Math.Ceiling(Rw) + 1;
         for (int y = -ri; y < ri; y++)
             for (int z = -ri; z < ri; z++)
             {
                 float py = y + 0.5f, pz = z + 0.5f;
                 float d = (float)Math.Sqrt(py * py + pz * pz);
-                if (d < 1.5f || d > Rw - 3f) continue;
-                for (int sp = 0; sp < 8; sp++)
+                if (d < 1.5f || d > Rw - 2.3f) continue;
+                for (int sp = 0; sp < 6; sp++)
                 {
-                    float ang = sp * (float)Math.PI / 4f + 0.2f;
+                    float ang = sp * (float)Math.PI / 3f + 0.2f;
                     float dy = (float)Math.Sin(ang), dz = (float)Math.Cos(ang);
-                    if (py * dy + pz * dz > 0f && Math.Abs(py * dz - pz * dy) <= 0.9f) { m.Set(0, y, z, T26Design.WHL); m.Set(1, y, z, T26Design.WHL); }
+                    if (py * dy + pz * dz > 0f && Math.Abs(py * dz - pz * dy) <= 0.6f) { m.Set(0, y, z, T26Design.WHL); m.Set(1, y, z, T26Design.WHL); }
                 }
             }
-        m.CylX(0f, 0f, 0f, 2.6f, -1, 2, T26Design.WHL);
-        m.CylX(0f, 0f, 0f, 1.6f, 2, 3, T26Design.HUB);
+        m.CylX(0f, 0f, 0f, 2.2f, -1, 3, T26Design.WHL);
+        m.CylX(0f, 0f, 0f, 1.4f, 3, 4, T26Design.HUB);
         return m;
     }
 
