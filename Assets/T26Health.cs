@@ -1106,11 +1106,13 @@ namespace T26Voxel
         public int hitsToBreak = 3;
 
         [Header("Броня")]
-        [Tooltip("Толщина брони, мм: лоб, борт, корма, крыша. Модули добавляют множитель: гусеница x0.5, мотор x0.7, боеукладка x0.8, башня x1.2")]
-        public float armorFront = 45f;
-        public float armorSide = 30f;
-        public float armorRear = 20f;
-        public float armorTop = 15f;
+        // Реальная толщина брони в мм (справочные данные), по танкам. Порядок значений:
+        // лоб, борт, корма, крыша корпуса, башня (все стороны), крыша башни.
+        //   Т-26 обр. 1933: корпус 15/15/15, крыша 10, башня 15, крыша башни 10
+        //   БТ-2:           корпус 13/13/13, крыша 6,  башня 13, крыша башни 10
+        static readonly float[] ArmorT26 = { 15f, 15f, 15f, 10f, 15f, 10f };
+        static readonly float[] ArmorBT2 = { 13f, 13f, 13f, 6f, 13f, 10f };
+        const float TrackPlate = 6f;   // траки - тонкий металл, не броня
         [Tooltip("Если снаряд попал под углом к нормали больше этого (градусов) - рикошет")]
         public float ricochetAngle = 70f;
 
@@ -1332,22 +1334,13 @@ namespace T26Voxel
         // Толщина брони в точке попадания: зависит от стороны (лоб/борт/корма/крыша) и от модуля
         float ArmorAt(int module, Vector3 point, Vector3 normal)
         {
-            float a;
-            if (normal.y > 0.7f) a = armorTop;
-            else
-            {
-                Vector3 l = transform.InverseTransformPoint(point);
-                bool side = Mathf.Abs(l.x) > Mathf.Abs(l.z) * 0.5f;
-                a = side ? armorSide : (l.z >= 0f ? armorFront : armorRear);
-            }
-            switch (module)
-            {
-                case ModTrack: a *= 0.5f; break;
-                case ModEngine: a *= 0.7f; break;
-                case ModAmmo: a *= 0.8f; break;
-                case ModTurret: a *= 1.2f; break;
-            }
-            return a;
+            if (module == ModTrack) return TrackPlate;
+            float[] t = (tank != null && tank.variant == 1) ? ArmorBT2 : ArmorT26;
+            if (normal.y > 0.7f) return module == ModTurret ? t[5] : t[3];
+            if (module == ModTurret) return t[4];
+            Vector3 l = transform.InverseTransformPoint(point);
+            bool side = Mathf.Abs(l.x) > Mathf.Abs(l.z) * 0.5f;
+            return side ? t[1] : (l.z >= 0f ? t[0] : t[2]);
         }
 
         // Попадание снаряда: угол, приведённая броня, пробитие. Урон и модули страдают только при пробитии.
