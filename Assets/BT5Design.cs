@@ -188,15 +188,35 @@ public static class BT5Design
     }
 
     // ------------------------------------------------------------------ ПУШКА (ось на GunPivot)
+    // цилиндр вдоль оси z с центром (cx,cy): радиус r, от z0 до z1 (не включая z1)
+    static void CylZ(VoxelModel m, float cx, float cy, float r, int z0, int z1, int c)
+    {
+        int ri = (int)Math.Ceiling(r) + 1;
+        for (int x = (int)Math.Floor(cx) - ri; x < (int)Math.Floor(cx) + ri; x++)
+            for (int y = (int)Math.Floor(cy) - ri; y < (int)Math.Floor(cy) + ri; y++)
+            {
+                float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+                if (dx * dx + dy * dy <= r * r)
+                    for (int z = z0; z < z1; z++) m.Set(x, y, z, c);
+            }
+    }
+
     public static VoxelModel BuildGun()
     {
         var m = new VoxelModel();
-        m.Box(-6, 30, 24, 6, 40, 32, T26Design.OLV);                  // коробчатая маска
-        m.Box(-6, 39, 24, 6, 40, 32, T26Design.OLV_L);
-        m.Box(-6, 30, 31, 6, 40, 32, T26Design.OLV_D);
-        m.Box(-2, 34, 32, 2, 38, 41, T26Design.OLV_D);                // утолщённая часть ствола
-        m.Box(-1, 35, 41, 1, 37, 51, T26Design.OLV_D);                // тонкий ствол
-        m.Box(-1, 35, 50, 1, 37, 51, T26Design.BLK);
+        const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
+        // круглая маска: цилиндр, дальше конус-переход и толстая рубашка ствола
+        CylZ(m, 0f, 36f, 5.2f, 24, 29, OLV);
+        CylZ(m, 0f, 36f, 4.6f, 29, 31, OLV);
+        CylZ(m, 0f, 36f, 3.6f, 31, 33, OLV_D);
+        // светлый ободок по переднему краю и по верху цилиндра
+        for (int z = 24; z < 29; z++) m.Set(-1, 41, z, OLV_L);
+        CylZ(m, 0f, 36f, 5.2f, 28, 29, OLV_L);
+        CylZ(m, 0f, 36f, 2.4f, 33, 41, OLV_D);                       // утолщённая часть ствола
+        CylZ(m, 0f, 36f, 1.3f, 41, 51, OLV_D);                       // тонкий ствол
+        CylZ(m, 0f, 36f, 1.3f, 50, 51, T26Design.BLK);
+        // спаренный пулемёт сбоку от ствола
+        m.Box(-4, 36, 31, -3, 37, 35, T26Design.BLK);
         return m;
     }
 
