@@ -260,6 +260,11 @@ public static class BT2Design
     // снизу по большим каткам по земле, спереди и сзади гусеница поднимается к маленьким колёсам.
     public static void BuildPath(List<float> Z, List<float> Y, out int groundEndIdx)
     {
+        BuildPathFor(CZ, CY, CR, Z, Y, out groundEndIdx);
+    }
+
+    public static void BuildPathFor(float[] CZ, float[] CY, float[] CR, List<float> Z, List<float> Y, out int groundEndIdx)
+    {
         int n = CZ.Length;
         float twoPi = 2f * (float)Math.PI;
         Z.Add(CZ[n - 1]); Y.Add(CY[n - 1] + CR[n - 1]);    // p1: верх переднего колеса
@@ -314,7 +319,7 @@ public static class T26Layout
 
     public static ZoneDef[] Zones(int variant)
     {
-        if (variant == 1)
+        if (variant >= 1)
             return new[]
             {
                 Z(-1, 0, 0f, 16.5f, 0f, 30f, 11f, 104f),        // нижний корпус
@@ -326,8 +331,8 @@ public static class T26Layout
                 Z(3, 0, 11.5f, 26.5f, -8f, 7f, 5f, 36f),
                 Z(0, 0, -19.5f, 9f, 0.3f, 5f, 18f, 108f),       // гусеницы
                 Z(0, 0, 19.5f, 9f, 0.3f, 5f, 18f, 108f),
-                Z(2, 1, 0f, 6.2f, 2f, 24f, 12.5f, 27.5f),       // башня (локально от погона)
-                Z(1, 2, 0f, 0f, 10f, 6f, 6f, 22f),              // пушка (локально от оси)
+                variant == 2 ? Z(2, 1, 0f, 6.5f, 2.75f, 25f, 13f, 33.5f) : Z(2, 1, 0f, 6.2f, 2f, 24f, 12.5f, 27.5f),   // башня (локально от погона)
+                variant == 2 ? Z(1, 2, 0f, -0.5f, 11f, 8f, 6f, 28f) : Z(1, 2, 0f, 0f, 10f, 6f, 6f, 22f),                // пушка (локально от оси)
             };
         return new[]
         {
@@ -346,14 +351,14 @@ public static class T26Layout
     // общая коробка вокруг танка (столкновения с другими танками и обломками)
     public static void Body(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 1) { center = new Vector3(0f, 21f, 0f); size = new Vector3(46f, 42f, 114f); }
+        if (variant >= 1) { center = new Vector3(0f, 21.5f, 0f); size = new Vector3(46f, 43f, 114f); }
         else { center = new Vector3(0f, 23f, 0f); size = new Vector3(48f, 46f, 90f); }
     }
 
     // твёрдый остов обломка (в нём снаряды застревают, его можно таранить)
     public static void Solids(int variant, out Vector3[] centers, out Vector3[] sizes)
     {
-        if (variant == 1)
+        if (variant >= 1)
         {
             centers = new[] { new Vector3(0f, 17.5f, 0f), new Vector3(0f, 26.5f, -4f), new Vector3(0f, 26f, -39f), new Vector3(-19.5f, 9f, 0.3f), new Vector3(19.5f, 9f, 0.3f) };
             sizes = new[] { new Vector3(44f, 13f, 108f), new Vector3(30f, 5f, 64f), new Vector3(30f, 8f, 22f), new Vector3(5f, 18f, 108f), new Vector3(5f, 18f, 108f) };
@@ -366,7 +371,8 @@ public static class T26Layout
     // коробка башни (в её локальных координатах)
     public static void TurretBox(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 1) { center = new Vector3(0f, 6.2f, 2f); size = new Vector3(24f, 12.5f, 27.5f); }
+        if (variant == 2) { center = new Vector3(0f, 6.5f, 2.75f); size = new Vector3(25f, 13f, 33.5f); }
+        else if (variant == 1) { center = new Vector3(0f, 6.2f, 2f); size = new Vector3(24f, 12.5f, 27.5f); }
         else { center = new Vector3(0f, 6.5f, -5f); size = new Vector3(28f, 13f, 40f); }
     }
 }

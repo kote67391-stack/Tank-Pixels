@@ -30,7 +30,8 @@ public class T26BotSpawner : MonoBehaviour
     public float turretBlowChance = 0.4f;
 
     [Tooltip("Доля ботов на БТ-2 (0 = все на Т-26)")]
-    [Range(0f, 1f)] public float bt2Chance = 0.35f;
+    [Range(0f, 1f)] public float bt2Chance = 0.25f;
+    [Range(0f, 1f)] public float bt5Chance = 0.25f;
 
     [Header("Внешний вид")]
     [Tooltip("Размер кубика. Поставь такой же, как у твоего танка")]
@@ -79,7 +80,8 @@ public class T26BotSpawner : MonoBehaviour
         var tank = go.AddComponent<T26Tank>();
         tank.voxelSize = voxelSize;
         tank.autoDriveFromMovement = true;
-        tank.variant = Random.value < bt2Chance ? 1 : 0;   // часть ботов едет на БТ-2
+        float vr = Random.value;
+        tank.variant = vr < bt5Chance ? 2 : (vr < bt5Chance + bt2Chance ? 1 : 0);   // часть ботов едет на БТ-5 и БТ-2
 
         var hp = go.AddComponent<T26Health>();
         hp.respawnAtStart = false;
