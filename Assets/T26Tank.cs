@@ -1049,8 +1049,8 @@ public class T26Tank : MonoBehaviour
         if (variant == 2)
         {
             // БТ-5: то же, что у БТ-2, но катки чуть другие
-            chainZ = new float[] { p2z, p2z + 8f, -34f, 32f, 41f, 48f, 55f, 160f };
-            chainY = new float[] { p2y, 17.4f, 17f, 17f, 14.5f, 7f, 0.9f, 0.9f };
+            chainZ = new float[] { p2z, p2z + 8f, -32f, 31f, 41f, 48f, 55f, 160f };
+            chainY = new float[] { p2y, 17f, 16.8f, 16.8f, 14.5f, 7f, 0.9f, 0.9f };
         }
         else if (variant == 1)
         {
