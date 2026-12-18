@@ -1111,6 +1111,8 @@ namespace T26Voxel
         public float armorSide = 30f;
         public float armorRear = 20f;
         public float armorTop = 15f;
+        [Tooltip("Множитель брони для БТ-2: у него 13 мм максимум против 15 мм у Т-26 (13/15)")]
+        public float bt2ArmorScale = 0.87f;
         [Tooltip("Если снаряд попал под углом к нормали больше этого (градусов) - рикошет")]
         public float ricochetAngle = 70f;
 
@@ -1340,6 +1342,7 @@ namespace T26Voxel
                 bool side = Mathf.Abs(l.x) > Mathf.Abs(l.z) * 0.5f;
                 a = side ? armorSide : (l.z >= 0f ? armorFront : armorRear);
             }
+            if (tank != null && tank.variant == 1) a *= bt2ArmorScale;   // БТ-2 тоньше Т-26
             switch (module)
             {
                 case ModTrack: a *= 0.5f; break;
