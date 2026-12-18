@@ -1082,6 +1082,8 @@ namespace T26Voxel
         public int kills;
         [Tooltip("Это танк игрока (рисуется большая полоса HP и панель модулей внизу слева)")]
         public bool isPlayer;
+        [Tooltip("Команда: 0 - команда игрока, 1 - противники. Боты стреляют только по чужой команде")]
+        public int team;
         [Tooltip("Возрождаться на месте старта (для игрока). Боты после смерти исчезают")]
         public bool respawnAtStart;
         public float invulnerableAfterRespawn = 2f;
@@ -1144,7 +1146,40 @@ namespace T26Voxel
         // имя для чата: у игрока "Игрок", у ботов "Бот 1", "Бот 2" ... по порядку появления
         static int botCounter;
         string nameCache;
-        public string DisplayName { get { if (isPlayer) return "Игрок"; if (nameCache == null) nameCache = "Бот " + (++botCounter); return nameCache; } }
+        public string DisplayName { get { if (isPlayer) return "Игрок"; if (nameCache == null) nameCache = (team == 0 ? "Союзник " : "Враг ") + (++botCounter); return nameCache; } }
+
+        // подсветка красным (когда игрок навёл на этот танк прицел): красим материал танка и включаем красное свечение
+        Material hlMat;
+        Color hlOrig;
+        bool hlOn, hlHadEmission;
+        public void SetHighlight(bool on)
+        {
+            if (on == hlOn) return;
+            if (on)
+            {
+                var r = GetComponentInChildren<MeshRenderer>();
+                if (r == null || r.sharedMaterial == null) return;
+                hlMat = r.sharedMaterial;
+                hlOrig = hlMat.HasProperty("_BaseColor") ? hlMat.GetColor("_BaseColor") : (hlMat.HasProperty("_Color") ? hlMat.GetColor("_Color") : Color.white);
+                Color red = new Color(Mathf.Min(1f, hlOrig.r * 1.3f), hlOrig.g * 0.2f, hlOrig.b * 0.2f, hlOrig.a);
+                if (hlMat.HasProperty("_BaseColor")) hlMat.SetColor("_BaseColor", red);
+                if (hlMat.HasProperty("_Color")) hlMat.SetColor("_Color", red);
+                hlHadEmission = hlMat.IsKeywordEnabled("_EMISSION");
+                hlMat.EnableKeyword("_EMISSION");
+                if (hlMat.HasProperty("_EmissionColor")) hlMat.SetColor("_EmissionColor", new Color(0.55f, 0.03f, 0.03f));
+                hlOn = true;
+            }
+            else
+            {
+                hlOn = false;
+                if (hlMat == null) return;
+                if (hlMat.HasProperty("_BaseColor")) hlMat.SetColor("_BaseColor", hlOrig);
+                if (hlMat.HasProperty("_Color")) hlMat.SetColor("_Color", hlOrig);
+                if (hlMat.HasProperty("_EmissionColor")) hlMat.SetColor("_EmissionColor", Color.black);
+                if (!hlHadEmission) hlMat.DisableKeyword("_EMISSION");
+                hlMat = null;
+            }
+        }
 
         // режим наблюдателя после смерти игрока: танк скрыт, идёт отсчёт до возрождения
         public bool Spectating { get; private set; }
@@ -2141,6 +2176,7 @@ namespace T26Voxel
             foreach (var h in T26Health.All)
             {
                 if (h == null || h == me || h.IsDead) continue;
+                if (me != null && h.team == me.team) continue;   // по своим не стреляем
                 float d = (h.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = h; }
             }

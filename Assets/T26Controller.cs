@@ -130,6 +130,7 @@ public class T26Controller : MonoBehaviour
 
     void OnDisable()
     {
+        SetHover(null);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -188,6 +189,20 @@ public class T26Controller : MonoBehaviour
         return outside + inside;
     }
 
+    // враг под прицелом: красная подсветка танка и красный прицел
+    T26Health hoverEnemy;
+    Color CurCrosshairColor { get { return hoverEnemy != null ? new Color(1f, 0.15f, 0.12f, crosshairColor.a) : crosshairColor; } }
+
+    void SetHover(T26Health h)
+    {
+        if (h != null && h.IsDead) h = null;
+        if (hoverEnemy != null && hoverEnemy.IsDead) { hoverEnemy.SetHighlight(false); hoverEnemy = null; }
+        if (h == hoverEnemy) return;
+        if (hoverEnemy != null) hoverEnemy.SetHighlight(false);
+        hoverEnemy = h;
+        if (hoverEnemy != null) hoverEnemy.SetHighlight(true);
+    }
+
     void OnGUI()
     {
         if (T26Hangar.Active) return;
@@ -198,7 +213,7 @@ public class T26Controller : MonoBehaviour
         if (hp != null && hp.repairMode && hp.PanelHit(inMouse) >= 0) return;   // над панелью вместо прицела обычный курсор
         if (Event.current.type != EventType.Repaint) return;
         float s = crosshairSize;
-        GUI.color = crosshairColor;
+        GUI.color = CurCrosshairColor;
         GUI.DrawTexture(new Rect(inMouse.x - s * 0.5f, Screen.height - inMouse.y - s * 0.5f, s, s), crosshairTex);
     }
 
@@ -362,6 +377,7 @@ public class T26Controller : MonoBehaviour
             hp.RepairTick(dt, Mathf.Abs(trackL) + Mathf.Abs(trackR) < 0.6f);
 
         // башня наводится в точку под курсором (пока курсор над панелью модулей, башня стоит)
+        T26Health seen = null;
         if (cam != null && captured && !overPanel)
         {
             Ray ray;
@@ -378,6 +394,8 @@ public class T26Controller : MonoBehaviour
             {
                 point = hit.point;
                 scopeDist = hit.distance;
+                var th = hit.collider.GetComponentInParent<T26Health>();
+                if (th != null && th != hp && !th.IsDead && th.team != hp.team) seen = th;
             }
             else
             {
@@ -389,6 +407,7 @@ public class T26Controller : MonoBehaviour
             tank.AimTurretAtPoint(point, turretTraverseSpeed * hp.TurretMul);
             elev.AimAtPoint(point);
         }
+        SetHover(seen);
 
         // выстрел (клик по панели модулей не стреляет, а выбирает модуль)
         if (captured && !justCaptured && !overPanel && inFire && Time.time >= nextShot && !hp.gunBroken)
@@ -403,6 +422,7 @@ public class T26Controller : MonoBehaviour
     void SpectatorUpdate(float dt)
     {
         wasSpectating = true;
+        SetHover(null);
         zoomHeld = false;
         if (scoped) UpdateScope(false);
 
@@ -535,7 +555,8 @@ public class T26Controller : MonoBehaviour
         if (crosshairTex != null)
         {
             float cs = crosshairSize * 1.2f;
-            GUI.color = new Color(crosshairColor.r, crosshairColor.g, crosshairColor.b, scopeFade);
+            Color cc = CurCrosshairColor;
+            GUI.color = new Color(cc.r, cc.g, cc.b, scopeFade);
             GUI.DrawTexture(new Rect(cx - cs * 0.5f, cy - cs * 0.5f, cs, cs), crosshairTex);
         }
 

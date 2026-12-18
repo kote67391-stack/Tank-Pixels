@@ -1,7 +1,7 @@
 // ============================================================================
-//  T26BotSpawner.cs - создаёт танков-ботов.
+//  T26BotSpawner.cs - создаёт танки-боты: бой 10 на 10 (ты + 9 союзников против 10 врагов).
 //  Повесь на любой пустой объект (например на пустышку в центре арены) и жми Play.
-//  Боты сами ищут ближайший танк (тебя или друг друга) и стреляют.
+//  Боты стреляют только по чужой команде.
 // ============================================================================
 using System.Collections.Generic;
 using UnityEngine;
@@ -9,8 +9,9 @@ using T26Voxel;
 
 public class T26BotSpawner : MonoBehaviour
 {
-    [Header("Боты")]
-    public int botCount = 3;
+    [Header("Команды")]
+    [Tooltip("Сколько танков в каждой команде (в твоей команде ты - один из них)")]
+    public int teamSize = 10;
     [Tooltip("Когда бота убили, через время появится новый")]
     public bool respawnBots = true;
     public float respawnDelay = 6f;
@@ -18,10 +19,11 @@ public class T26BotSpawner : MonoBehaviour
     [Header("Где появляются")]
     [Tooltip("Центр арены. Если пусто - сам этот объект")]
     public Transform center;
+    [Tooltip("Насколько далеко от центра стоят команды перед началом боя")]
     public float spawnMinRadius = 25f;
     public float spawnMaxRadius = 45f;
     [Tooltip("Дальше этого расстояния от центра боты не уезжают")]
-    public float arenaRadius = 60f;
+    public float arenaRadius = 75f;
 
     [Header("Обломки")]
     [Tooltip("Сколько секунд горит остов уничтоженного бота")]
@@ -36,46 +38,95 @@ public class T26BotSpawner : MonoBehaviour
     [Header("Внешний вид")]
     [Tooltip("Размер кубика. Поставь такой же, как у твоего танка")]
     public float voxelSize = 0.05f;
-    [Tooltip("Цвета, на которые подкрашиваются боты (чтобы отличать от тебя)")]
-    public Color[] tints =
-    {
-        new Color(0.62f, 0.68f, 0.85f),
-        new Color(0.85f, 0.70f, 0.50f),
-        new Color(0.72f, 0.72f, 0.72f)
-    };
+    [Tooltip("Оттенок союзников (синеватый)")]
+    public Color allyTint = new Color(0.66f, 0.78f, 0.95f);
+    [Tooltip("Оттенок врагов (песочно-рыжий)")]
+    public Color enemyTint = new Color(0.90f, 0.72f, 0.50f);
 
-    readonly List<GameObject> bots = new List<GameObject>();
-    float nextSpawn;
+    class Bot { public GameObject go; public int team; }
+    readonly List<Bot> bots = new List<Bot>();
+    readonly float[] nextSpawn = new float[2];
+    GUIStyle hudStyle;
 
     void Start()
     {
-        for (int i = 0; i < botCount; i++) Spawn();
-        nextSpawn = Time.time + respawnDelay;
+        for (int i = 0; i < teamSize - 1; i++) Spawn(0);   // один танк в твоей команде - это ты
+        for (int i = 0; i < teamSize; i++) Spawn(1);
+        nextSpawn[0] = nextSpawn[1] = Time.time + respawnDelay;
+    }
+
+    int Count(int team)
+    {
+        int n = 0;
+        for (int i = 0; i < bots.Count; i++) if (bots[i].team == team) n++;
+        return n;
     }
 
     void Update()
     {
-        bots.RemoveAll(b => b == null);
-        if (respawnBots && bots.Count < botCount && Time.time >= nextSpawn)
+        bots.RemoveAll(b => b.go == null);
+        if (!respawnBots) return;
+        for (int team = 0; team < 2; team++)
         {
-            Spawn();
-            nextSpawn = Time.time + respawnDelay;
+            int want = team == 0 ? teamSize - 1 : teamSize;
+            if (Count(team) < want && Time.time >= nextSpawn[team])
+            {
+                Spawn(team);
+                nextSpawn[team] = Time.time + respawnDelay;
+            }
         }
     }
 
-    void Spawn()
+    // сколько живых танков в команде (для счётчика на экране)
+    int Alive(int team)
+    {
+        int n = 0;
+        foreach (var h in T26Health.All)
+            if (h != null && !h.IsDead && h.team == team) n++;
+        return n;
+    }
+
+    // игрок и его команда стоят на одной стороне арены, враги - на противоположной
+    Vector3 PickSpawn(int team, Vector3 c, out Quaternion rot)
+    {
+        Vector3 side = Vector3.back;
+        foreach (var h in T26Health.All)
+        {
+            if (h == null || !h.isPlayer) continue;
+            Vector3 d = h.transform.position - c; d.y = 0f;
+            if (d.magnitude > 5f) side = d.normalized;
+            break;
+        }
+        Vector3 perp = Vector3.Cross(Vector3.up, side);
+        Vector3 pos = c;
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            float along = Random.Range(spawnMinRadius, spawnMaxRadius);
+            float lateral = Random.Range(-35f, 35f);
+            pos = c + (team == 0 ? side : -side) * along + perp * lateral;
+            Vector3 fc = pos - c; fc.y = 0f;
+            if (fc.magnitude > arenaRadius * 0.9f) pos = c + fc.normalized * arenaRadius * 0.9f;
+            bool free = true;
+            foreach (var h in T26Health.All)
+                if (h != null && !h.IsDead && (h.transform.position - pos).sqrMagnitude < 36f) { free = false; break; }
+            if (free) break;
+        }
+        pos.y = transform.position.y;
+        Vector3 face = team == 0 ? -side : side;   // смотрим в сторону противника
+        rot = Quaternion.LookRotation(face, Vector3.up) * Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f);
+        return pos;
+    }
+
+    void Spawn(int team)
     {
         Transform c = center != null ? center : transform;
-        Vector2 d = Random.insideUnitCircle.normalized;
-        if (d.sqrMagnitude < 0.01f) d = Vector2.right;
-        float r = Random.Range(spawnMinRadius, spawnMaxRadius);
-        Vector3 pos = c.position + new Vector3(d.x, 0f, d.y) * r;
-        pos.y = transform.position.y;
+        Quaternion rot;
+        Vector3 pos = PickSpawn(team, c.position, out rot);
 
-        var go = new GameObject("T26_Bot");
+        var go = new GameObject(team == 0 ? "T26_Ally" : "T26_Enemy");
         go.SetActive(false);   // выключен, пока не настроим компоненты
         go.transform.position = pos;
-        go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        go.transform.rotation = rot;
 
         var tank = go.AddComponent<T26Tank>();
         tank.voxelSize = voxelSize;
@@ -86,17 +137,19 @@ public class T26BotSpawner : MonoBehaviour
         var hp = go.AddComponent<T26Health>();
         hp.respawnAtStart = false;
         hp.isPlayer = false;
+        hp.team = team;
         hp.wreckLifetime = wreckLifetime;
         hp.turretBlowChance = turretBlowChance;
 
         var bot = go.AddComponent<T26Bot>();
         bot.arenaCenter = c.position;
         bot.arenaRadius = arenaRadius;
+        bot.detectRange = Mathf.Max(bot.detectRange, arenaRadius * 1.6f);
 
         go.SetActive(true);    // здесь танк собирается из кубиков
 
-        // подкрашиваем (все детали танка делят один материал)
-        Color tint = (tints != null && tints.Length > 0) ? tints[Random.Range(0, tints.Length)] : Color.white;
+        // подкрашиваем по команде (все детали танка делят один материал)
+        Color tint = team == 0 ? allyTint : enemyTint;
         var rend = go.GetComponentInChildren<MeshRenderer>();
         if (rend != null && rend.sharedMaterial != null)
         {
@@ -105,6 +158,32 @@ public class T26BotSpawner : MonoBehaviour
             if (m.HasProperty("_Color")) m.SetColor("_Color", tint);
         }
 
-        bots.Add(go);
+        bots.Add(new Bot { go = go, team = team });
+    }
+
+    // счётчик живых танков вверху экрана: СОЮЗНИКИ 10 : 10 ВРАГИ
+    void OnGUI()
+    {
+        if (T26Hangar.Active || Event.current.type != EventType.Repaint) return;
+        if (hudStyle == null)
+        {
+            hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        }
+        float w = 360f, h = 30f;
+        Rect r = new Rect((Screen.width - w) * 0.5f, 8f, w, h);
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        var left = new Rect(r.x, r.y, w * 0.5f - 20f, h);
+        var right = new Rect(r.x + w * 0.5f + 20f, r.y, w * 0.5f - 20f, h);
+        hudStyle.normal.textColor = new Color(0.55f, 0.8f, 1f);
+        hudStyle.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(left.x + 10f, left.y, left.width, h), "СОЮЗНИКИ  " + Alive(0), hudStyle);
+        hudStyle.normal.textColor = new Color(1f, 0.45f, 0.4f);
+        hudStyle.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(right.x, right.y, right.width - 10f, h), Alive(1) + "  ВРАГИ", hudStyle);
+        hudStyle.normal.textColor = Color.white;
+        hudStyle.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(r, ":", hudStyle);
     }
 }
