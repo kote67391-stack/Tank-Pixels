@@ -205,7 +205,14 @@ public class TrackPath
 
     public TrackPath(int variant)
     {
-        if (variant == 1) InitBT2(); else InitT26();
+        if (variant == 2) InitBT5(); else if (variant == 1) InitBT2(); else InitT26();
+    }
+
+    void InitBT5()
+    {
+        int gi;
+        BT5Design.BuildPath(Z, Y, out gi);
+        Finish(gi);
     }
 
     void InitBT2()
@@ -680,9 +687,9 @@ public class T26Tank : MonoBehaviour
     [HideInInspector] public bool turretJammed;   // привод башни сломан (ставит T26Health)
 
     // половина колеи (для расчёта скоростей гусениц при повороте)
-    public float TrackHalfWidth { get { return (variant == 1 ? BT2Design.TrackX : T26Design.TrackX) * voxelSize; } }
-    float TrackXu { get { return variant == 1 ? BT2Design.TrackX : T26Design.TrackX; } }
-    float WheelXu { get { return variant == 1 ? BT2Design.WheelX : T26Design.WheelX; } }
+    public float TrackHalfWidth { get { return TrackXu * voxelSize; } }
+    float TrackXu { get { return variant == 2 ? BT5Design.TrackX : (variant == 1 ? BT2Design.TrackX : T26Design.TrackX); } }
+    float WheelXu { get { return variant == 2 ? BT5Design.WheelX : (variant == 1 ? BT2Design.WheelX : T26Design.WheelX); } }
 
     public Transform Turret { get; private set; }
     public Transform Gun { get; private set; }
@@ -765,35 +772,51 @@ public class T26Tank : MonoBehaviour
         Material mat = MakeMaterial(tex);
         created.Add(tex); created.Add(mat);
 
-        bool bt = variant == 1;
-        Vector3 turretAbs = bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2);
-        Vector3 gunAbs = bt ? BT2Design.GunPivot : new Vector3(0, 38, 18);
-        float muzzleZ = bt ? BT2Design.MuzzleZ : 26.5f;
+        bool bt = variant >= 1;
+        bool b5 = variant == 2;
+        Vector3 turretAbs = b5 ? BT5Design.TurretPivot : (bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2));
+        Vector3 gunAbs = b5 ? BT5Design.GunPivot : (bt ? BT2Design.GunPivot : new Vector3(0, 38, 18));
+        float muzzleZ = b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
 
         // корпус
-        MakePart("Hull", modelRoot, bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull, Vector3.zero, Vector3.zero, mat);
+        MakePart("Hull", modelRoot, b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull), Vector3.zero, Vector3.zero, mat);
 
         // башня и пушка
-        Transform turret = MakePart("Turret", modelRoot, bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret, turretAbs, turretAbs, mat);
-        Transform gun = MakePart("Gun", turret, bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun, gunAbs, gunAbs - turretAbs, mat);
+        Transform turret = MakePart("Turret", modelRoot, b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);
+        Transform gun = MakePart("Gun", turret, b5 ? (Func<VoxelModel>)BT5Design.BuildGun : (bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun), gunAbs, gunAbs - turretAbs, mat);
         var muzzle = new GameObject("Muzzle").transform;
         muzzle.SetParent(gun, false);
         muzzle.localPosition = new Vector3(0, 0, muzzleZ * vs);
         Turret = turret; Gun = gun; Muzzle = muzzle;
         gunRest = gun.localPosition;
 
-        // колёса
-        Mesh sprocketMesh = CachedMesh("Sprocket", () => T26Design.BuildSpokedWheel(T26Design.SprocketR, 6), Vector3.zero);
-        Mesh idlerMesh = CachedMesh("Idler", () => T26Design.BuildSpokedWheel(T26Design.SprocketR, 5), Vector3.zero);
-        Mesh roadMesh = CachedMesh("RoadWheel", T26Design.BuildRoadWheel, Vector3.zero);
-        Mesh rollerMesh = CachedMesh("Roller", T26Design.BuildRoller, Vector3.zero);
-
+        // колёса (у каждого танка свои меши; названия в кэше разные, чтобы не перепутать)
+        Mesh sprocketMesh = null, idlerMesh = null, roadMesh = null, rollerMesh = null;
         Mesh btSmall1 = null, btSmall2 = null, btBig = null;
-        if (bt)
+        float[] wCZ = null, wCY = null;
+        float edgeS1 = 0f, edgeS2 = 0f, edgeBig = 0f;
+        if (b5)
+        {
+            btSmall1 = CachedMesh("B5Sprocket", BT5Design.BuildSprocket, Vector3.zero);
+            btSmall2 = CachedMesh("B5Idler", () => T26Design.BuildSpokedWheel(BT5Design.IdlerEdge, 6), Vector3.zero);
+            btBig = CachedMesh("B5RoadWheel", BT5Design.BuildRoadDisc, Vector3.zero);
+            wCZ = BT5Design.CZ; wCY = BT5Design.CY;
+            edgeS1 = BT5Design.SprocketEdge; edgeS2 = BT5Design.IdlerEdge; edgeBig = BT5Design.BigEdge;
+        }
+        else if (bt)
         {
             btSmall1 = CachedMesh("BtSprocket", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 6), Vector3.zero);
             btSmall2 = CachedMesh("BtIdler", () => T26Design.BuildSpokedWheel(BT2Design.SmallEdge, 5), Vector3.zero);
             btBig = CachedMesh("BtRoadWheel", BT2Design.BuildBigWheel, Vector3.zero);
+            wCZ = BT2Design.CZ; wCY = BT2Design.CY;
+            edgeS1 = edgeS2 = BT2Design.SmallEdge; edgeBig = BT2Design.BigEdge;
+        }
+        else
+        {
+            sprocketMesh = CachedMesh("Sprocket", () => T26Design.BuildSpokedWheel(T26Design.SprocketR, 6), Vector3.zero);
+            idlerMesh = CachedMesh("Idler", () => T26Design.BuildSpokedWheel(T26Design.SprocketR, 5), Vector3.zero);
+            roadMesh = CachedMesh("RoadWheel", T26Design.BuildRoadWheel, Vector3.zero);
+            rollerMesh = CachedMesh("Roller", T26Design.BuildRoller, Vector3.zero);
         }
 
         wheels.Clear();
@@ -804,11 +827,11 @@ public class T26Tank : MonoBehaviour
             holder.SetParent(modelRoot, false);
             if (bt)
             {
-                int last = BT2Design.CZ.Length - 1;
-                AddWheel(holder, btSmall1, mat, side, sg, BT2Design.CZ[0], BT2Design.CY[0], BT2Design.SmallEdge);     // ведущее (сзади)
-                AddWheel(holder, btSmall2, mat, side, sg, BT2Design.CZ[last], BT2Design.CY[last], BT2Design.SmallEdge); // направляющее (спереди)
+                int last = wCZ.Length - 1;
+                AddWheel(holder, btSmall1, mat, side, sg, wCZ[0], wCY[0], edgeS1);              // ведущее (сзади)
+                AddWheel(holder, btSmall2, mat, side, sg, wCZ[last], wCY[last], edgeS2);        // направляющее (спереди)
                 for (int i = 1; i < last; i++)
-                    AddWheel(holder, btBig, mat, side, sg, BT2Design.CZ[i], BT2Design.CY[i], BT2Design.BigEdge);
+                    AddWheel(holder, btBig, mat, side, sg, wCZ[i], wCY[i], edgeBig);
             }
             else
             {
@@ -1023,7 +1046,13 @@ public class T26Tank : MonoBehaviour
         sTopEnd = path.TopEndS;
         sFrontGround = path.FrontGroundS;
         float p2z = path.Z[1], p2y = path.Y[1];
-        if (variant == 1)
+        if (variant == 2)
+        {
+            // БТ-5: то же, что у БТ-2, но катки чуть другие
+            chainZ = new float[] { p2z, p2z + 8f, -34f, 32f, 41f, 48f, 55f, 160f };
+            chainY = new float[] { p2y, 17.4f, 17f, 17f, 14.5f, 7f, 0.9f, 0.9f };
+        }
+        else if (variant == 1)
         {
             // БТ-2: провисшая верхняя ветка лежит на больших катках, перед танком валяются звенья
             chainZ = new float[] { p2z, p2z + 8f, -32f, 31f, 40f, 47f, 54f, 160f };
