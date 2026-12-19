@@ -1039,8 +1039,21 @@ public class T26Hangar : MonoBehaviour
                         Fill(go, over ? new Color(1f, 0.72f, 0.25f) : orange);
                         var gs = new GUIStyle(big) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.04f) };
                         Outlined(go, "В БОЙ!", gs, new Color(0.1f, 0.06f, 0f));
-                        var rs = new GUIStyle(small) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(h * 0.022f) };
-                        Outlined(new Rect(go.xMax - bw2 * 2f, go.yMax + 8f, bw2 * 2f, h * 0.04f), "ОПЫТ: " + Xp + "    СВОБОДНЫЙ: " + FreeXp + "    КРЕДИТЫ: " + Credits, rs, orange);
+                        // вся валюта - панелью прямо под кнопкой В БОЙ
+                        float rh = h * 0.036f;
+                        Rect panel = new Rect(go.x, go.yMax + 10f, go.width, rh * 3f + 14f);
+                        Fill(panel, new Color(0f, 0f, 0f, 0.6f));
+                        Fill(new Rect(panel.x, panel.y, 3f, panel.height), orange);
+                        var rl = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.02f) };
+                        var rv = new GUIStyle(mid) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(h * 0.024f) };
+                        string[] names = { "ОПЫТ", "СВОБОДНЫЙ ОПЫТ", "КРЕДИТЫ" };
+                        string[] vals = { Xp.ToString(), FreeXp.ToString(), Credits.ToString() };
+                        for (int ri = 0; ri < 3; ri++)
+                        {
+                            float ry = panel.y + 7f + ri * rh;
+                            Outlined(new Rect(panel.x + 12f, ry, panel.width * 0.6f, rh), names[ri], rl, Color.white);
+                            Outlined(new Rect(panel.x + panel.width * 0.4f, ry, panel.width * 0.6f - 12f, rh), vals[ri], rv, orange);
+                        }
 
                         bool fo = fk.Contains(ev.mousePosition);
                         Fill(new Rect(fk.x - 3f, fk.y - 3f, fk.width + 6f, fk.height + 6f), new Color(0f, 0f, 0f, 0.6f));
