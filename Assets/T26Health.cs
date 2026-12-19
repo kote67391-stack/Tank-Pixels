@@ -1287,6 +1287,14 @@ namespace T26Voxel
 
         Vector3 startPos;
         Quaternion startRot;
+
+        // новая точка старта/возрождения (база команды): переносим танк туда и запоминаем
+        public void SetSpawnPoint(Vector3 pos, Quaternion rot)
+        {
+            startPos = pos;
+            startRot = rot;
+            transform.SetPositionAndRotation(pos, rot);
+        }
         float invulnUntil;
         GUIStyle hudStyle;
 

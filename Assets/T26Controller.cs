@@ -128,6 +128,14 @@ public class T26Controller : MonoBehaviour
         T26Chat.Init();   // чат справа вверху (Enter - написать)
     }
 
+    // после переноса танка на базу: камера смотрит туда же, куда и корпус
+    public void ResetCamera()
+    {
+        camYaw = transform.eulerAngles.y;
+        lastHullYaw = camYaw;
+        camPitch = 15f;
+    }
+
     void OnDisable()
     {
         SetHover(null);

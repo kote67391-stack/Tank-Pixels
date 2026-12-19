@@ -19,9 +19,10 @@ public class T26BotSpawner : MonoBehaviour
     [Header("Где появляются")]
     [Tooltip("Центр арены. Если пусто - сам этот объект")]
     public Transform center;
-    [Tooltip("Насколько далеко от центра стоят команды перед началом боя")]
-    public float spawnMinRadius = 25f;
-    public float spawnMaxRadius = 45f;
+    [Tooltip("Расстояние от центра арены до каждой базы: своя база с одной стороны, вражеская - с другой")]
+    public float baseDistance = 40f;
+    [Tooltip("Расстояние между танками на базе (м)")]
+    public float baseSpacing = 8f;
     [Tooltip("Дальше этого расстояния от центра боты не уезжают")]
     public float arenaRadius = 75f;
 
@@ -48,8 +49,27 @@ public class T26BotSpawner : MonoBehaviour
     readonly float[] nextSpawn = new float[2];
     GUIStyle hudStyle;
 
+    Vector3 axis = Vector3.back;   // от центра арены в сторону своей базы
+    GameObject baseMarks;
+
     void Start()
     {
+        Transform c = center != null ? center : transform;
+        MakeBaseMarkers(c.position);
+
+        // игрок стартует на своей базе (и возрождается там же)
+        Quaternion pr;
+        Vector3 pp = SlotPos(0, 7, c.position, out pr);   // середина переднего ряда
+        foreach (var h in T26Health.All)
+        {
+            if (h == null || !h.isPlayer) continue;
+            pp.y = h.transform.position.y;
+            h.SetSpawnPoint(pp, pr);
+            var ctl = h.GetComponent<T26Controller>();
+            if (ctl != null) ctl.ResetCamera();
+            break;
+        }
+
         for (int i = 0; i < teamSize - 1; i++) Spawn(0);   // один танк в твоей команде - это ты
         for (int i = 0; i < teamSize; i++) Spawn(1);
         nextSpawn[0] = nextSpawn[1] = Time.time + respawnDelay;
@@ -86,35 +106,85 @@ public class T26BotSpawner : MonoBehaviour
         return n;
     }
 
-    // игрок и его команда стоят на одной стороне арены, враги - на противоположной
+    // место №i на базе команды: ряды по 5 танков, первый ряд - ближе к центру арены
+    Vector3 SlotPos(int team, int i, Vector3 c, out Quaternion rot)
+    {
+        Vector3 dirToBase = team == 0 ? axis : -axis;
+        Vector3 perp = Vector3.Cross(Vector3.up, axis);
+        int col = i % 5, row = i / 5;
+        Vector3 pos = c + dirToBase * (baseDistance + row * baseSpacing) + perp * ((col - 2) * baseSpacing);
+        pos.y = transform.position.y;
+        rot = Quaternion.LookRotation(-dirToBase, Vector3.up);   // смотрим на базу противника
+        return pos;
+    }
+
     Vector3 PickSpawn(int team, Vector3 c, out Quaternion rot)
     {
-        Vector3 side = Vector3.back;
-        foreach (var h in T26Health.All)
-        {
-            if (h == null || !h.isPlayer) continue;
-            Vector3 d = h.transform.position - c; d.y = 0f;
-            if (d.magnitude > 5f) side = d.normalized;
-            break;
-        }
-        Vector3 perp = Vector3.Cross(Vector3.up, side);
+        int[] order = new int[10];
+        for (int i = 0; i < 10; i++) order[i] = i;
+        for (int i = 9; i > 0; i--) { int j = Random.Range(0, i + 1); int tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
         Vector3 pos = c;
-        for (int attempt = 0; attempt < 12; attempt++)
+        rot = Quaternion.identity;
+        for (int k = 0; k < 10; k++)
         {
-            float along = Random.Range(spawnMinRadius, spawnMaxRadius);
-            float lateral = Random.Range(-35f, 35f);
-            pos = c + (team == 0 ? side : -side) * along + perp * lateral;
-            Vector3 fc = pos - c; fc.y = 0f;
-            if (fc.magnitude > arenaRadius * 0.9f) pos = c + fc.normalized * arenaRadius * 0.9f;
+            pos = SlotPos(team, order[k], c, out rot);
             bool free = true;
             foreach (var h in T26Health.All)
-                if (h != null && !h.IsDead && (h.transform.position - pos).sqrMagnitude < 36f) { free = false; break; }
-            if (free) break;
+                if (h != null && !h.IsDead && (h.transform.position - pos).sqrMagnitude < 25f) { free = false; break; }
+            if (free) return pos;
         }
-        pos.y = transform.position.y;
-        Vector3 face = team == 0 ? -side : side;   // смотрим в сторону противника
-        rot = Quaternion.LookRotation(face, Vector3.up) * Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f);
-        return pos;
+        return pos;   // все места заняты - ставим на последнее
+    }
+
+    // плоские площадки с флагами: синяя - твоя база, красная - вражеская
+    void MakeBaseMarkers(Vector3 c)
+    {
+        baseMarks = new GameObject("T26_Bases");
+        for (int team = 0; team < 2; team++)
+        {
+            Quaternion r;
+            Vector3 mid = SlotPos(team, 7, c, out r);
+            mid += (team == 0 ? axis : -axis) * baseSpacing * 0.5f;
+            Color col = team == 0 ? new Color(0.25f, 0.45f, 0.95f) : new Color(0.9f, 0.2f, 0.18f);
+
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pad.name = team == 0 ? "AllyBase" : "EnemyBase";
+            Destroy(pad.GetComponent<Collider>());
+            pad.transform.SetParent(baseMarks.transform, false);
+            pad.transform.position = mid + Vector3.up * 0.03f;
+            pad.transform.rotation = Quaternion.LookRotation(axis, Vector3.up);
+            pad.transform.localScale = new Vector3(baseSpacing * 5.5f, 0.06f, baseSpacing * 2.8f);
+            Paint(pad, col * 0.7f);
+
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(pole.GetComponent<Collider>());
+            pole.transform.SetParent(baseMarks.transform, false);
+            Vector3 fp = mid + (team == 0 ? axis : -axis) * baseSpacing * 1.6f;
+            pole.transform.position = fp + Vector3.up * 4f;
+            pole.transform.localScale = new Vector3(0.25f, 4f, 0.25f);
+            Paint(pole, new Color(0.2f, 0.2f, 0.2f));
+
+            var flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(flag.GetComponent<Collider>());
+            flag.transform.SetParent(baseMarks.transform, false);
+            flag.transform.position = fp + Vector3.up * 7f + Vector3.Cross(Vector3.up, axis) * 1.3f;
+            flag.transform.rotation = Quaternion.LookRotation(axis, Vector3.up);
+            flag.transform.localScale = new Vector3(2.6f, 1.6f, 0.08f);
+            Paint(flag, col);
+        }
+    }
+
+    static void Paint(GameObject go, Color col)
+    {
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+        if (sh == null) sh = Shader.Find("Unlit/Color");
+        if (sh == null) sh = Shader.Find("Standard");
+        var m = new Material(sh);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+        r.sharedMaterial = m;
     }
 
     void Spawn(int team)
