@@ -1148,38 +1148,87 @@ namespace T26Voxel
         string nameCache;
         public string DisplayName { get { if (isPlayer) return "Игрок"; if (nameCache == null) nameCache = (team == 0 ? "Союзник " : "Враг ") + (++botCounter); return nameCache; } }
 
-        // подсветка красным (когда игрок навёл на этот танк прицел): красим материал танка и включаем красное свечение
-        Material hlMat;
-        Color hlOrig;
-        bool hlOn, hlHadEmission;
+        // красный контур вокруг танка, на который игрок навёл прицел.
+        // Рисуется "вывернутой оболочкой": копия каждой детали, раздутая по сглаженным нормалям и видимая только изнутри.
+        static Material outlineMat;
+        static readonly Dictionary<Mesh, Mesh> smoothCache = new Dictionary<Mesh, Mesh>();
+        readonly List<GameObject> hlObjs = new List<GameObject>();
+        bool hlOn;
+
+        static Vector3Int WeldKey(Vector3 p)
+        {
+            return new Vector3Int(Mathf.RoundToInt(p.x * 1000f), Mathf.RoundToInt(p.y * 1000f), Mathf.RoundToInt(p.z * 1000f));
+        }
+
+        // копия меши, у которой нормали усреднены по совпадающим вершинам (чтобы контур не рвался на рёбрах кубиков)
+        static Mesh SmoothCopy(Mesh src)
+        {
+            Mesh c;
+            if (smoothCache.TryGetValue(src, out c))
+            {
+                if (c != null && c.vertexCount == src.vertexCount) return c;
+                if (c != null) Destroy(c);
+            }
+            c = Instantiate(src);
+            c.name = src.name + "_outline";
+            var vv = c.vertices;
+            if (c.normals == null || c.normals.Length != vv.Length) c.RecalculateNormals();
+            var nn = c.normals;
+            var sum = new Dictionary<Vector3Int, Vector3>(vv.Length);
+            for (int i = 0; i < vv.Length; i++)
+            {
+                Vector3Int k = WeldKey(vv[i]);
+                Vector3 s;
+                sum.TryGetValue(k, out s);
+                sum[k] = s + nn[i];
+            }
+            var outN = new Vector3[vv.Length];
+            for (int i = 0; i < vv.Length; i++) outN[i] = sum[WeldKey(vv[i])].normalized;
+            c.normals = outN;
+            smoothCache[src] = c;
+            return c;
+        }
+
+        static bool EnsureOutlineMat()
+        {
+            if (outlineMat != null) return true;
+            Shader sh = Shader.Find("Hidden/T26Outline");
+            if (sh == null) return false;
+            outlineMat = new Material(sh);
+            outlineMat.name = "T26_OutlineMat";
+            return true;
+        }
+
         public void SetHighlight(bool on)
         {
             if (on == hlOn) return;
             if (on)
             {
-                var r = GetComponentInChildren<MeshRenderer>();
-                if (r == null || r.sharedMaterial == null) return;
-                hlMat = r.sharedMaterial;
-                hlOrig = hlMat.HasProperty("_BaseColor") ? hlMat.GetColor("_BaseColor") : (hlMat.HasProperty("_Color") ? hlMat.GetColor("_Color") : Color.white);
-                Color red = new Color(Mathf.Min(1f, hlOrig.r * 1.3f), hlOrig.g * 0.2f, hlOrig.b * 0.2f, hlOrig.a);
-                if (hlMat.HasProperty("_BaseColor")) hlMat.SetColor("_BaseColor", red);
-                if (hlMat.HasProperty("_Color")) hlMat.SetColor("_Color", red);
-                hlHadEmission = hlMat.IsKeywordEnabled("_EMISSION");
-                hlMat.EnableKeyword("_EMISSION");
-                if (hlMat.HasProperty("_EmissionColor")) hlMat.SetColor("_EmissionColor", new Color(0.55f, 0.03f, 0.03f));
+                if (!EnsureOutlineMat()) return;
+                foreach (var mf in GetComponentsInChildren<MeshFilter>())
+                {
+                    var mr = mf.GetComponent<MeshRenderer>();
+                    if (mr == null || mf.sharedMesh == null || mr.forceRenderingOff || !mr.enabled) continue;
+                    var go = new GameObject("T26_Outline");
+                    go.transform.SetParent(mf.transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = SmoothCopy(mf.sharedMesh);
+                    var r = go.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = outlineMat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    hlObjs.Add(go);
+                }
                 hlOn = true;
             }
             else
             {
                 hlOn = false;
-                if (hlMat == null) return;
-                if (hlMat.HasProperty("_BaseColor")) hlMat.SetColor("_BaseColor", hlOrig);
-                if (hlMat.HasProperty("_Color")) hlMat.SetColor("_Color", hlOrig);
-                if (hlMat.HasProperty("_EmissionColor")) hlMat.SetColor("_EmissionColor", Color.black);
-                if (!hlHadEmission) hlMat.DisableKeyword("_EMISSION");
-                hlMat = null;
+                for (int i = 0; i < hlObjs.Count; i++) if (hlObjs[i] != null) Destroy(hlObjs[i]);
+                hlObjs.Clear();
             }
         }
+
+        void LateUpdate() { if (hlOn && IsDead) SetHighlight(false); }
 
         // режим наблюдателя после смерти игрока: танк скрыт, идёт отсчёт до возрождения
         public bool Spectating { get; private set; }
