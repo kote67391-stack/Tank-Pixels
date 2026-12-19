@@ -189,9 +189,9 @@ public class T26Controller : MonoBehaviour
         return outside + inside;
     }
 
-    // враг под прицелом: красная подсветка танка и красный прицел
+    // враг под прицелом: красный контур вокруг танка
     T26Health hoverEnemy;
-    Color CurCrosshairColor { get { return hoverEnemy != null ? new Color(1f, 0.15f, 0.12f, crosshairColor.a) : crosshairColor; } }
+    Color CurCrosshairColor { get { return crosshairColor; } }   // цвет прицела не меняется
 
     void SetHover(T26Health h)
     {
