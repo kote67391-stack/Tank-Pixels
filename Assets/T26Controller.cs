@@ -213,7 +213,7 @@ public class T26Controller : MonoBehaviour
 
     void OnGUI()
     {
-        if (T26Hangar.Active) return;
+        if (T26Hangar.Active || T26BotSpawner.MatchOver) return;
         if (hp != null && hp.Spectating) { DrawSpectatorLabel(); return; }
         if (scoped) { DrawScope(); return; }
         scopeFade = 0f;
@@ -295,6 +295,13 @@ public class T26Controller : MonoBehaviour
     {
         if (tank == null || tank.Turret == null) return;
         if (T26Hangar.Active) return;   // пока открыт ангар, игра стоит
+        if (T26BotSpawner.MatchOver)    // бой закончен: показан экран результатов, мышь свободна
+        {
+            SetHover(null);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            return;
+        }
 
         ReadInput();
         float dt = Time.deltaTime;

@@ -1,20 +1,19 @@
 // ============================================================================
 //  T26BotSpawner.cs - создаёт танки-боты: бой 10 на 10 (ты + 9 союзников против 10 врагов).
 //  Повесь на любой пустой объект (например на пустышку в центре арены) и жми Play.
-//  Боты стреляют только по чужой команде.
+//  Боты стреляют только по чужой команде. Бой идёт, пока не уничтожена одна из команд:
+//  уничтожил всех врагов - победа (опыт и кредиты), погибла вся твоя команда - поражение.
 // ============================================================================
 using System.Collections.Generic;
 using UnityEngine;
 using T26Voxel;
+using UnityEngine.SceneManagement;
 
 public class T26BotSpawner : MonoBehaviour
 {
     [Header("Команды")]
     [Tooltip("Сколько танков в каждой команде (в твоей команде ты - один из них)")]
     public int teamSize = 10;
-    [Tooltip("Когда бота убили, через время появится новый")]
-    public bool respawnBots = true;
-    public float respawnDelay = 6f;
 
     [Header("Где появляются")]
     [Tooltip("Центр арены. Если пусто - сам этот объект")]
@@ -46,55 +45,96 @@ public class T26BotSpawner : MonoBehaviour
 
     class Bot { public GameObject go; public int team; }
     readonly List<Bot> bots = new List<Bot>();
-    readonly float[] nextSpawn = new float[2];
     GUIStyle hudStyle;
 
     Vector3 axis = Vector3.back;   // от центра арены в сторону своей базы
     GameObject baseMarks;
 
+    // --------------------------------------------------------- итог боя
+    public static bool MatchOver { get; private set; }
+    bool victory;
+    int rewardXp, rewardCredits, resultKills;
+    bool survived;
+    float endAt = -1f;
+    bool hangarChecked;
+    T26Health playerHp;
+    GUIStyle titleStyle, lineStyle, btnStyle;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { MatchOver = false; }
+
+    const int PlayerSlot = 2;   // середина переднего ряда
+
     void Start()
     {
+        MatchOver = false;
         Transform c = center != null ? center : transform;
         MakeBaseMarkers(c.position);
 
         // игрок стартует на своей базе (и возрождается там же)
-        Quaternion pr;
-        Vector3 pp = SlotPos(0, 7, c.position, out pr);   // середина переднего ряда
-        foreach (var h in T26Health.All)
+        var ctl = FindFirstObjectByType<T26Controller>();
+        if (ctl != null)
         {
-            if (h == null || !h.isPlayer) continue;
-            pp.y = h.transform.position.y;
-            h.SetSpawnPoint(pp, pr);
-            var ctl = h.GetComponent<T26Controller>();
-            if (ctl != null) ctl.ResetCamera();
-            break;
+            Quaternion pr;
+            Vector3 pp = SlotPos(0, PlayerSlot, c.position, out pr);
+            pp.y = ctl.transform.position.y;
+            ctl.transform.SetPositionAndRotation(pp, pr);
+            var ph = ctl.GetComponent<T26Health>();
+            if (ph != null) ph.SetSpawnPoint(pp, pr);   // если здоровья ещё нет, оно запомнит уже новое место
+            ctl.ResetCamera();
         }
 
         for (int i = 0; i < teamSize - 1; i++) Spawn(0);   // один танк в твоей команде - это ты
         for (int i = 0; i < teamSize; i++) Spawn(1);
-        nextSpawn[0] = nextSpawn[1] = Time.time + respawnDelay;
-    }
-
-    int Count(int team)
-    {
-        int n = 0;
-        for (int i = 0; i < bots.Count; i++) if (bots[i].team == team) n++;
-        return n;
     }
 
     void Update()
     {
         bots.RemoveAll(b => b.go == null);
-        if (!respawnBots) return;
-        for (int team = 0; team < 2; team++)
+
+        // после перезагрузки сцены ангара нет (он создаётся только при первом запуске) - создаём
+        if (!hangarChecked)
         {
-            int want = team == 0 ? teamSize - 1 : teamSize;
-            if (Count(team) < want && Time.time >= nextSpawn[team])
-            {
-                Spawn(team);
-                nextSpawn[team] = Time.time + respawnDelay;
-            }
+            hangarChecked = true;
+            if (FindFirstObjectByType<T26Hangar>() == null) new GameObject("T26_Hangar").AddComponent<T26Hangar>();
+            return;
         }
+        if (T26Hangar.Active || MatchOver) return;
+
+        if (playerHp == null)
+        {
+            var ctl = FindFirstObjectByType<T26Controller>();
+            if (ctl != null) playerHp = ctl.GetComponent<T26Health>();
+        }
+        if (playerHp != null) playerHp.noRespawn = true;   // в бою не возрождаемся
+
+        bool enemiesGone = Alive(1) == 0;
+        bool alliesGone = Alive(0) == 0;
+        if (enemiesGone || alliesGone)
+        {
+            if (endAt < 0f) endAt = Time.time + 2.5f;      // даём досмотреть последний взрыв
+            else if (Time.time >= endAt) FinishMatch(enemiesGone);
+        }
+        else endAt = -1f;
+    }
+
+    void FinishMatch(bool won)
+    {
+        MatchOver = true;
+        victory = won;
+        resultKills = playerHp != null ? playerHp.kills : 0;
+        survived = playerHp != null && !playerHp.IsDead && !playerHp.Spectating;
+        rewardXp = 80 + resultKills * 70 + (won ? 250 : 0) + (won && survived ? 100 : 0);
+        rewardCredits = 500 + resultKills * 600 + (won ? 3000 : 0);
+        T26Hangar.AddReward(rewardXp, rewardCredits);
+    }
+
+    void BackToHangar()
+    {
+        MatchOver = false;
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     // сколько живых танков в команде (для счётчика на экране)
@@ -120,12 +160,12 @@ public class T26BotSpawner : MonoBehaviour
 
     Vector3 PickSpawn(int team, Vector3 c, out Quaternion rot)
     {
-        int[] order = new int[10];
-        for (int i = 0; i < 10; i++) order[i] = i;
-        for (int i = 9; i > 0; i--) { int j = Random.Range(0, i + 1); int tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+        var order = new List<int>();
+        for (int i = 0; i < 10; i++) if (!(team == 0 && i == PlayerSlot)) order.Add(i);   // место игрока не занимаем
+        for (int i = order.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); int tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
         Vector3 pos = c;
         rot = Quaternion.identity;
-        for (int k = 0; k < 10; k++)
+        for (int k = 0; k < order.Count; k++)
         {
             pos = SlotPos(team, order[k], c, out rot);
             bool free = true;
@@ -133,7 +173,7 @@ public class T26BotSpawner : MonoBehaviour
                 if (h != null && !h.IsDead && (h.transform.position - pos).sqrMagnitude < 25f) { free = false; break; }
             if (free) return pos;
         }
-        return pos;   // все места заняты - ставим на последнее
+        return pos;
     }
 
     // плоские площадки с флагами: синяя - твоя база, красная - вражеская
@@ -143,7 +183,7 @@ public class T26BotSpawner : MonoBehaviour
         for (int team = 0; team < 2; team++)
         {
             Quaternion r;
-            Vector3 mid = SlotPos(team, 7, c, out r);
+            Vector3 mid = SlotPos(team, PlayerSlot, c, out r);
             mid += (team == 0 ? axis : -axis) * baseSpacing * 0.5f;
             Color col = team == 0 ? new Color(0.25f, 0.45f, 0.95f) : new Color(0.9f, 0.2f, 0.18f);
 
@@ -231,10 +271,13 @@ public class T26BotSpawner : MonoBehaviour
         bots.Add(new Bot { go = go, team = team });
     }
 
-    // счётчик живых танков вверху экрана: СОЮЗНИКИ 10 : 10 ВРАГИ
+    // счётчик живых танков вверху экрана и экран результатов боя
     void OnGUI()
     {
-        if (T26Hangar.Active || Event.current.type != EventType.Repaint) return;
+        if (T26Hangar.Active) return;
+        GUI.depth = -50;
+        if (MatchOver) { DrawResult(); return; }
+        if (Event.current.type != EventType.Repaint) return;
         if (hudStyle == null)
         {
             hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
@@ -244,16 +287,68 @@ public class T26BotSpawner : MonoBehaviour
         GUI.color = new Color(0f, 0f, 0f, 0.45f);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = Color.white;
-        var left = new Rect(r.x, r.y, w * 0.5f - 20f, h);
-        var right = new Rect(r.x + w * 0.5f + 20f, r.y, w * 0.5f - 20f, h);
         hudStyle.normal.textColor = new Color(0.55f, 0.8f, 1f);
         hudStyle.alignment = TextAnchor.MiddleLeft;
-        GUI.Label(new Rect(left.x + 10f, left.y, left.width, h), "СОЮЗНИКИ  " + Alive(0), hudStyle);
+        GUI.Label(new Rect(r.x + 10f, r.y, w * 0.5f - 20f, h), "СОЮЗНИКИ  " + Alive(0), hudStyle);
         hudStyle.normal.textColor = new Color(1f, 0.45f, 0.4f);
         hudStyle.alignment = TextAnchor.MiddleRight;
-        GUI.Label(new Rect(right.x, right.y, right.width - 10f, h), Alive(1) + "  ВРАГИ", hudStyle);
+        GUI.Label(new Rect(r.x + w * 0.5f + 20f, r.y, w * 0.5f - 30f, h), Alive(1) + "  ВРАГИ", hudStyle);
         hudStyle.normal.textColor = Color.white;
         hudStyle.alignment = TextAnchor.MiddleCenter;
         GUI.Label(r, ":", hudStyle);
+    }
+
+    void Shadowed(Rect r, string text, GUIStyle st, Color col)
+    {
+        Color old = st.normal.textColor;
+        st.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
+        st.normal.textColor = col;
+        GUI.Label(r, text, st);
+        st.normal.textColor = old;
+    }
+
+    void DrawResult()
+    {
+        Event ev = Event.current;
+        float w = Screen.width, h = Screen.height;
+        if (titleStyle == null)
+        {
+            titleStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            lineStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            btnStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        }
+        titleStyle.fontSize = Mathf.RoundToInt(h * 0.11f);
+        lineStyle.fontSize = Mathf.RoundToInt(h * 0.035f);
+        btnStyle.fontSize = Mathf.RoundToInt(h * 0.04f);
+
+        Rect btn = new Rect(w * 0.5f - w * 0.12f, h * 0.70f, w * 0.24f, h * 0.085f);
+        if (ev.type == EventType.Repaint)
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.72f);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+            Color accent = victory ? new Color(1f, 0.8f, 0.25f) : new Color(1f, 0.35f, 0.3f);
+            GUI.color = accent;
+            GUI.DrawTexture(new Rect(w * 0.3f, h * 0.30f, w * 0.4f, 3f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            Shadowed(new Rect(0, h * 0.14f, w, h * 0.15f), victory ? "ПОБЕДА!" : "ПОРАЖЕНИЕ", titleStyle, accent);
+            Color white = new Color(1f, 1f, 1f, 0.95f);
+            Color gold = new Color(1f, 0.8f, 0.25f);
+            float y = h * 0.34f, dy = h * 0.06f;
+            Shadowed(new Rect(0, y, w, dy), "Уничтожено врагов: " + resultKills, lineStyle, white);
+            Shadowed(new Rect(0, y + dy, w, dy), survived ? "Твой танк уцелел" : "Твой танк уничтожен", lineStyle, white);
+            Shadowed(new Rect(0, y + dy * 2.4f, w, dy), "ОПЫТ: +" + rewardXp, lineStyle, gold);
+            Shadowed(new Rect(0, y + dy * 3.4f, w, dy), "КРЕДИТЫ: +" + rewardCredits, lineStyle, gold);
+
+            bool over = btn.Contains(ev.mousePosition);
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(new Rect(btn.x - 3f, btn.y - 3f, btn.width + 6f, btn.height + 6f), Texture2D.whiteTexture);
+            GUI.color = over ? new Color(1f, 0.72f, 0.25f) : new Color(0.95f, 0.6f, 0.12f);
+            GUI.DrawTexture(btn, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            Shadowed(btn, "В АНГАР", btnStyle, new Color(0.1f, 0.06f, 0f));
+        }
+        if (ev.type == EventType.MouseDown && ev.button == 0 && btn.Contains(ev.mousePosition)) { ev.Use(); BackToHangar(); }
+        if (ev.type == EventType.KeyDown && (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter || ev.keyCode == KeyCode.Space)) { ev.Use(); BackToHangar(); }
     }
 }

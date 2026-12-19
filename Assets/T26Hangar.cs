@@ -66,7 +66,10 @@ public class T26Hangar : MonoBehaviour
 
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
-    static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
+    public static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
+    public static int Credits { get { return PlayerPrefs.GetInt("T26cr", 0); } set { PlayerPrefs.SetInt("T26cr", value); PlayerPrefs.Save(); } }
+    // награда за бой
+    public static void AddReward(int xp, int credits) { Xp = Xp + xp; Credits = Credits + credits; }
 
     bool dragging;
     T26Controller pc;
@@ -838,7 +841,7 @@ public class T26Hangar : MonoBehaviour
             Outlined(new Rect(m, m * 0.4f, w, h * 0.12f), "ИССЛЕДОВАНИЯ", big, Color.white);
             Fill(new Rect(m, m * 0.4f + h * 0.115f, h * 0.30f, 3f), orange);
             var xs = new GUIStyle(mid) { alignment = TextAnchor.UpperRight };
-            Outlined(new Rect(w * 0.5f, m * 0.7f, w * 0.5f - m - w * 0.17f - m, h * 0.05f), "ОПЫТ: " + Xp, xs, orange);
+            Outlined(new Rect(w * 0.5f, m * 0.7f, w * 0.5f - m - w * 0.17f - m, h * 0.05f), "ОПЫТ: " + Xp + "     КРЕДИТЫ: " + Credits, xs, orange);
         }
         Rect back = new Rect(w - w * 0.17f - m, m, w * 0.17f, h * 0.075f);
         if (Btn(back, "НАЗАД", true, false, orange, mid)) treeOpen = false;
@@ -1026,6 +1029,8 @@ public class T26Hangar : MonoBehaviour
                         Fill(go, over ? new Color(1f, 0.72f, 0.25f) : orange);
                         var gs = new GUIStyle(big) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.04f) };
                         Outlined(go, "В БОЙ!", gs, new Color(0.1f, 0.06f, 0f));
+                        var rs = new GUIStyle(small) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(h * 0.022f) };
+                        Outlined(new Rect(go.xMax - bw2 * 2f, go.yMax + 8f, bw2 * 2f, h * 0.04f), "ОПЫТ: " + Xp + "    КРЕДИТЫ: " + Credits, rs, orange);
 
                         bool fo = fk.Contains(ev.mousePosition);
                         Fill(new Rect(fk.x - 3f, fk.y - 3f, fk.width + 6f, fk.height + 6f), new Color(0f, 0f, 0f, 0.6f));
