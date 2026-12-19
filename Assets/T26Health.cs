@@ -1084,6 +1084,8 @@ namespace T26Voxel
         public bool isPlayer;
         [Tooltip("Команда: 0 - команда игрока, 1 - противники. Боты стреляют только по чужой команде")]
         public int team;
+        [Tooltip("Не возрождаться после смерти (в бою игрок наблюдает до конца боя)")]
+        public bool noRespawn;
         [Tooltip("Возрождаться на месте старта (для игрока). Боты после смерти исчезают")]
         public bool respawnAtStart;
         public float invulnerableAfterRespawn = 2f;
@@ -1228,7 +1230,24 @@ namespace T26Voxel
             }
         }
 
-        void LateUpdate() { if (hlOn && IsDead) SetHighlight(false); }
+        // прочность зависит от танка: Т-26 - как в инспекторе (100), БТ-2 - 175, БТ-5 - 260
+        float baseMaxHealth = 100f;
+        public static float HpFor(int variant, float t26Hp) { return variant == 2 ? 260f : (variant == 1 ? 175f : t26Hp); }
+
+        void LateUpdate()
+        {
+            if (hlOn && IsDead) SetHighlight(false);
+            if (tank != null && !IsDead)
+            {
+                float want = HpFor(tank.variant, baseMaxHealth);
+                if (!Mathf.Approximately(want, maxHealth))
+                {
+                    float frac = maxHealth > 0.01f ? Mathf.Clamp01(health / maxHealth) : 1f;
+                    maxHealth = want;
+                    health = frac * want;
+                }
+            }
+        }
 
         // режим наблюдателя после смерти игрока: танк скрыт, идёт отсчёт до возрождения
         public bool Spectating { get; private set; }
@@ -1304,6 +1323,7 @@ namespace T26Voxel
         void Awake()
         {
             health = maxHealth;
+            baseMaxHealth = maxHealth;
             startPos = transform.position;
             startRot = transform.rotation;
             tank = GetComponent<T26Tank>();
@@ -1705,7 +1725,7 @@ namespace T26Voxel
         void StartSpectate()
         {
             Spectating = true;
-            respawnAt = Time.time + respawnDelay;
+            respawnAt = noRespawn ? float.MaxValue : Time.time + respawnDelay;
             repairMode = false;
             CancelRepair();
             SetBodyVisible(false);
@@ -2140,7 +2160,7 @@ namespace T26Voxel
                 respawnStyle.fontStyle = FontStyle.Bold;
                 respawnStyle.alignment = TextAnchor.MiddleCenter;
             }
-            string t = "ВОЗРОЖДЕНИЕ: " + Mathf.Max(1, Mathf.CeilToInt(RespawnLeft));
+            string t = noRespawn ? "ВАШ ТАНК УНИЧТОЖЕН" : "ВОЗРОЖДЕНИЕ: " + Mathf.Max(1, Mathf.CeilToInt(RespawnLeft));
             Rect r = new Rect(Screen.width * 0.5f - 400f, Screen.height * 0.07f, 800f, 70f);
             respawnStyle.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
             GUI.Label(new Rect(r.x + 3f, r.y + 3f, r.width, r.height), t, respawnStyle);
