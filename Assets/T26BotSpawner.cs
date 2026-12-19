@@ -26,8 +26,6 @@ public class T26BotSpawner : MonoBehaviour
     public float arenaRadius = 75f;
 
     [Header("Обломки")]
-    [Tooltip("Сколько секунд горит остов уничтоженного бота")]
-    public float wreckLifetime = 10f;
     [Tooltip("Шанс, что у бота сорвёт башню (0 = никогда, 1 = всегда)")]
     public float turretBlowChance = 0.4f;
 
@@ -53,7 +51,7 @@ public class T26BotSpawner : MonoBehaviour
     // --------------------------------------------------------- итог боя
     public static bool MatchOver { get; private set; }
     bool victory;
-    int rewardXp, rewardCredits, resultKills;
+    int rewardXp, rewardFreeXp, rewardCredits, resultKills;
     bool survived;
     float endAt = -1f;
     bool hangarChecked;
@@ -126,7 +124,8 @@ public class T26BotSpawner : MonoBehaviour
         survived = playerHp != null && !playerHp.IsDead && !playerHp.Spectating;
         rewardXp = 80 + resultKills * 70 + (won ? 250 : 0) + (won && survived ? 100 : 0);
         rewardCredits = 500 + resultKills * 600 + (won ? 3000 : 0);
-        T26Hangar.AddReward(rewardXp, rewardCredits);
+        rewardFreeXp = Mathf.Max(1, rewardXp / 4);   // свободный опыт: четверть заработанного, копится про запас
+        T26Hangar.AddReward(rewardXp, rewardFreeXp, rewardCredits);
     }
 
     void BackToHangar()
@@ -248,7 +247,7 @@ public class T26BotSpawner : MonoBehaviour
         hp.respawnAtStart = false;
         hp.isPlayer = false;
         hp.team = team;
-        hp.wreckLifetime = wreckLifetime;
+        hp.wreckLifetime = 0f;   // остовы остаются на поле до конца боя
         hp.turretBlowChance = turretBlowChance;
 
         var bot = go.AddComponent<T26Bot>();
@@ -322,7 +321,7 @@ public class T26BotSpawner : MonoBehaviour
         lineStyle.fontSize = Mathf.RoundToInt(h * 0.035f);
         btnStyle.fontSize = Mathf.RoundToInt(h * 0.04f);
 
-        Rect btn = new Rect(w * 0.5f - w * 0.12f, h * 0.70f, w * 0.24f, h * 0.085f);
+        Rect btn = new Rect(w * 0.5f - w * 0.12f, h * 0.80f, w * 0.24f, h * 0.085f);
         if (ev.type == EventType.Repaint)
         {
             GUI.color = new Color(0f, 0f, 0f, 0.72f);
@@ -338,7 +337,8 @@ public class T26BotSpawner : MonoBehaviour
             Shadowed(new Rect(0, y, w, dy), "Уничтожено врагов: " + resultKills, lineStyle, white);
             Shadowed(new Rect(0, y + dy, w, dy), survived ? "Твой танк уцелел" : "Твой танк уничтожен", lineStyle, white);
             Shadowed(new Rect(0, y + dy * 2.4f, w, dy), "ОПЫТ: +" + rewardXp, lineStyle, gold);
-            Shadowed(new Rect(0, y + dy * 3.4f, w, dy), "КРЕДИТЫ: +" + rewardCredits, lineStyle, gold);
+            Shadowed(new Rect(0, y + dy * 3.4f, w, dy), "СВОБОДНЫЙ ОПЫТ: +" + rewardFreeXp, lineStyle, gold);
+            Shadowed(new Rect(0, y + dy * 4.4f, w, dy), "КРЕДИТЫ: +" + rewardCredits, lineStyle, gold);
 
             bool over = btn.Contains(ev.mousePosition);
             GUI.color = new Color(0f, 0f, 0f, 0.6f);
