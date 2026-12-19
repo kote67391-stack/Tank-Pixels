@@ -507,7 +507,8 @@ namespace T26Voxel
     // Горящий остов: живёт life секунд, горит и дымит, в конце уходит под землю
     public class T26Wreck : MonoBehaviour
     {
-        public float life = 10f;
+        public float life = 10f;        // 0 или меньше = остов остаётся навсегда (только перестаёт гореть)
+        public float burnTime = 20f;    // сколько секунд горит остов, который остаётся навсегда
         public float voxel = 0.05f;
         public Material mat;        // личные копии материала и текстуры (оригинал танка уже исчезнет)
         public Texture tex;
@@ -546,13 +547,15 @@ namespace T26Voxel
         {
             float dt = Time.deltaTime;
             t += dt;
-            float remain = life - t;
-            if (remain <= 0f) { Destroy(gameObject); return; }
+            bool permanent = life <= 0f;
+            float remain = permanent ? float.MaxValue : life - t;
+            if (!permanent && remain <= 0f) { Destroy(gameObject); return; }
+            float fireRemain = permanent ? burnTime - t : remain;   // сколько ещё горим
             float k = voxel / 0.05f;
 
             // в последнюю секунду остов уходит под землю
             const float sinkTime = 1.2f;
-            if (remain < sinkTime)
+            if (!permanent && remain < sinkTime)
             {
                 Vector3 down = Vector3.down * (2f * k / sinkTime) * dt;
                 transform.position += down;
@@ -564,7 +567,7 @@ namespace T26Voxel
             }
 
             // пламя и дым
-            if (remain > 1.5f)
+            if (fireRemain > 1.5f)
             {
                 emitFire -= dt;
                 while (emitFire <= 0f)
@@ -590,9 +593,15 @@ namespace T26Voxel
 
             // мерцание света от огня
             if (fireLight != null)
-                fireLight.intensity = (2.2f + Mathf.Sin(t * 23f) * 0.5f + Mathf.Sin(t * 41f) * 0.3f) * Mathf.Clamp01(remain);
+                fireLight.intensity = (2.2f + Mathf.Sin(t * 23f) * 0.5f + Mathf.Sin(t * 41f) * 0.3f) * Mathf.Clamp01(fireRemain);
             if (fireSnd != null)
-                fireSnd.volume = 0.35f * T26Audio.Master * Mathf.Clamp01(remain);
+                fireSnd.volume = 0.35f * T26Audio.Master * Mathf.Clamp01(fireRemain);
+            // остов догорел и остаётся стоять: гасим свет и звук
+            if (permanent && fireRemain <= 0f && fireLight != null)
+            {
+                Destroy(fireLight.gameObject); fireLight = null;
+                Destroy(fireSnd); fireSnd = null;
+            }
         }
 
         void OnDestroy()
@@ -1097,7 +1106,7 @@ namespace T26Voxel
         [Tooltip("Оставлять горящий остов после уничтожения")]
         public bool leaveWreck = true;
         [Tooltip("Сколько секунд остов горит, потом исчезает")]
-        public float wreckLifetime = 10f;
+        public float wreckLifetime = 0f;   // 0 = остов остаётся навсегда (потухший)
         // устарело: башня отлетает только при взрыве боеукладки; поле оставлено, чтобы T26BotSpawner компилировался
         [HideInInspector] public float turretBlowChance;
 
