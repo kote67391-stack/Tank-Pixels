@@ -18,9 +18,10 @@ public static class BT5Design
     public const float BigEdge = 7.6f, SprocketEdge = 6.0f, IdlerEdge = 4.9f;
 
     public static readonly Vector3 TurretPivot = new Vector3(0f, 28f, 7f);
-    public static readonly Vector3 GunPivot = new Vector3(0f, 36f, 26f);
+    public static readonly Vector3 GunPivot = new Vector3(0f, 35f, 26f);
     public const float MuzzleZ = 25f;                    // дульный срез от оси ствола
 
+    // Все размеры сняты с чертежа БТ-5 (4 вида) и сверены наложением силуэтов: 1 воксель = 0.05 м.
     const int DECK = 28;
 
     static int R(double v) { return (int)Math.Round(v, MidpointRounding.AwayFromZero); }
@@ -41,15 +42,21 @@ public static class BT5Design
     static int HwS(int z)
     {
         if (z <= 22) return 15;
-        if (z <= 46) return Math.Max(9, 15 - R((z - 22) * 0.26));   // клин рубки сужается к носу
+        if (z <= 44) return Math.Max(9, 15 - R((z - 22) * 0.26));   // клин рубки сужается к носу
         return 4;
     }
     static int NoseTop(int z)
     {
         if (z <= 22) return DECK;
-        if (z <= 32) return DECK - R((z - 22) * 0.5);                // скошенный лоб
-        if (z <= 46) return 23 - R((z - 32) * 0.1);
-        return 21;
+        if (z <= 31) return 28;                                      // плоская крышка люка механика
+        if (z <= 33) return 28 - R((z - 31) * 3);                    // крутой уступ к лобовому листу
+        return 22 - R((z - 34) * 0.12);
+    }
+    static int WingTop(int z)
+    {
+        if (z >= -40) return 28;                                     // борта-крылья - сплошные коробки до уровня палубы
+        if (z >= -44) return 26;
+        return 24;
     }
     static int InnerX(int z) { return z <= 22 ? 15 : Math.Max(9, HwS(z)); }
 
@@ -59,21 +66,36 @@ public static class BT5Design
         var m = new VoxelModel();
         const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
 
-        // тёмная начинка за колёсами
-        for (int z = -50; z < 34; z++) m.Box(-17, 11, z, 17, 22, z + 1, T26Design.TRK);
+        // тёмная сердцевина между гусеницами: днище на высоте 6-7
+        for (int z = -50; z < 34; z++)
+        {
+            m.Box(-17, 7, z, 17, 22, z + 1, T26Design.TRK);
+            m.Box(11, 6, z, 17, 7, z + 1, T26Design.TRK);
+            m.Box(-17, 6, z, -11, 7, z + 1, T26Design.TRK);
+        }
 
-        // борта-крылья: тёмная стенка (закрывает верх катков) + полка; спереди полка уходит вниз
+        // борта-крылья
         int[] rim = { 0, 1, 1, 2, 3 };
         for (int z = -56; z < 56; z++)
         {
-            int top = SlabTop(z), bot = SlabBot(z);
-            int xi = InnerX(z);
-            if (z < -50) xi = 15;
-            int xo = z >= 51 ? 22 - rim[z - 51] : 22;
-            m.Box(xi, top - 2, z, xo, top, z + 1, OLV);
-            m.Box(-xo, top - 2, z, -xi, top, z + 1, OLV);
-            m.Box(20, bot, z, xo, top - 2, z + 1, OLV_D);
-            m.Box(-xo, bot, z, -20, top - 2, z + 1, OLV_D);
+            int top = SlabTop(z), bot = SlabBot(z), xi = InnerX(z);
+            bool box = z >= -50 && z < 22;
+            if (box) top = WingTop(z);
+            int xo = 22;
+            if (z >= 51) xo = 22 - rim[z - 51];
+            if (z < -50) xi = 11;
+            if (z > 44) xi = Math.Max(xi, 10 + (int)((z - 45) * 0.45));
+            for (int sg = 1; sg >= -1; sg -= 2)
+            {
+                int a = sg > 0 ? xi : -xo, b = sg > 0 ? xo : -xi;
+                m.Box(a, top - 2, z, b, top, z + 1, OLV);
+                if (box) m.Box(a, bot, z, b, top - 2, z + 1, OLV_D);
+                else
+                {
+                    int a2 = sg > 0 ? 20 : -xo, b2 = sg > 0 ? xo : -20;
+                    m.Box(a2, bot, z, b2, top - 2, z + 1, OLV_D);
+                }
+            }
             if (z >= 54 || z <= -55)
             {
                 m.Box(xi, top - 2, z, xo, top - 1, z + 1, OLV_L);
@@ -82,23 +104,24 @@ public static class BT5Design
         }
         for (int z = -50; z < 50; z++)
         {
-            int t = SlabTop(z);
+            int t = z < 22 ? WingTop(z) : SlabTop(z);
             m.Set(21, t - 1, z, OLV_L); m.Set(-22, t - 1, z, OLV_L);
         }
+        for (int z = -48; z < 22; z += 6) { m.Set(21, 25, z, OLV_L); m.Set(-22, 25, z, OLV_L); }   // заклёпочный пояс
         // корма: центр заканчивается раньше бортов
         m.Box(-15, 14, -48, 15, 24, -42, OLV);
 
         // рубка: бортовая коробка, клин спереди со скошенным лбом, нос
-        for (int z = -42; z < 49; z++)
+        for (int z = -42; z < 47; z++)
         {
             int hw = HwS(z), yt = NoseTop(z);
-            int lo = z <= 22 ? 24 : 12;
+            int lo = z <= 22 ? 24 : 7;
             if (yt > lo) m.Box(-hw, lo, z, hw, yt, z + 1, OLV);
             if (z > 22 && z <= 46) { m.Set(-hw, yt - 1, z, OLV_L); m.Set(hw - 1, yt - 1, z, OLV_L); }
         }
         for (int z = -40; z < 22; z += 4) { m.Set(-15, 26, z, OLV_L); m.Set(14, 26, z, OLV_L); }
         m.Box(-15, 26, -42, -14, 27, 22, OLV_D); m.Box(14, 26, -42, 15, 27, 22, OLV_D);
-        // люки на скошенном лбу
+        // люки на лбу
         for (int z = 24; z < 31; z++)
         {
             int yt = NoseTop(z);
@@ -115,16 +138,23 @@ public static class BT5Design
         foreach (int sx in new[] { -6, 6 })
             for (int z = -51; z < -36; z++)
                 for (int x = sx - 2; x < sx + 2; x++)
-                    for (int y = DECK + 1; y < DECK + 5; y++)
+                    for (int y = DECK; y < DECK + 4; y++)
                     {
-                        double dx = x + 0.5 - sx, dy = y + 0.5 - (DECK + 3);
-                        if (Math.Sqrt(dx * dx + dy * dy) <= 1.3) m.Set(x, y, z, T26Design.STL);
+                        double dx = x + 0.5 - sx, dy = y + 0.5 - (DECK + 1.5);
+                        if (Math.Sqrt(dx * dx + dy * dy) <= 1.6) m.Set(x, y, z, T26Design.STL);
                     }
-        // поручни по бортам палубы
-        foreach (int sx in new[] { -14, 13 })
+        // ящики для ЗИП на крыльях за башней
+        foreach (int[] bx in new[] { new[] { 16, 22 }, new[] { -22, -16 } })
         {
-            m.Box(sx, DECK + 2, -24, sx + 1, DECK + 3, -6, T26Design.STL);
-            foreach (int pz in new[] { -24, -15, -6 }) m.Box(sx, DECK, pz, sx + 1, DECK + 2, pz + 1, T26Design.STL);
+            m.Box(bx[0], 28, -34, bx[1], 30, -12, OLV);
+            m.Box(bx[0], 29, -34, bx[1], 30, -12, OLV_L);
+            for (int z = -34; z < -12; z += 5) m.Box(bx[0], 28, z, bx[1], 30, z + 1, OLV_D);
+        }
+        // поручни
+        foreach (int sx in new[] { -15, 14 })
+        {
+            m.Box(sx, DECK + 2, -24, sx + 2, DECK + 4, -6, T26Design.STL);
+            foreach (int pz in new[] { -24, -15, -6 }) m.Box(sx, DECK, pz, sx + 2, DECK + 2, pz + 1, T26Design.STL);
         }
         // глушитель низко под кормой между гусеницами
         m.CylX(11.5f, -47f, 0f, 2.8f, -13, 13, T26Design.RUST);
@@ -135,12 +165,12 @@ public static class BT5Design
 
     // ------------------------------------------------------------------ БАШНЯ
     // яйцевидный в плане барабан: большой круг спереди, малый сзади, между ними касательные
-    const float TR = 12.7f, RR = 8.2f, TZF = 24.4f, TZR = -10.2f;
+    const float TR = 13.3f, RR = 8.4f, TZF = 24.4f, TZR = -10.2f;
 
     static bool TurIn(int x, int z, float k)
     {
-        float R_ = TR - 0.8f * k, zf = TZF - 0.8f * k - R_;
-        float rr = RR - 0.6f * k, zr = TZR + rr;
+        float R_ = TR - 0.15f * k, zf = TZF - 0.8f * k - R_;
+        float rr = RR - 0.2f * k, zr = TZR + rr;
         float cx = x + 0.5f, cz = z + 0.5f;
         for (int i = 0; i < 26; i++)
         {
@@ -154,7 +184,7 @@ public static class BT5Design
     public static VoxelModel BuildTurret()
     {
         var m = new VoxelModel();
-        const int OLV = T26Design.OLV, OLV_D = T26Design.OLV_D;
+        const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
         m.CylY(0f, 7f, 11.5f, 28, 29, OLV_D);                    // шейка погона
         for (int x = -15; x < 15; x++)
             for (int z = -13; z < 28; z++)
@@ -178,10 +208,15 @@ public static class BT5Design
         for (int x = 1; x < 9; x++)
             for (int z = -6; z < 5; z++)
                 if (x == 1 || x == 8 || z == -6 || z == 4) { int y = topY(x, z); if (y >= 0) m.Set(x, y, z, OLV_D); }
-        m.CylY(0f, 15f, 2.3f, 41, 46, OLV_D);                    // вертикальный патрубок на крыше
-        m.CylY(0f, 15f, 1.3f, 46, 47, T26Design.STL);
-        m.CylY(-6f, 3f, 2.2f, 41, 42, OLV_D);
-        m.CylY(6f, -5f, 2f, 41, 42, OLV_D);
+        m.CylY(-6f, 15.5f, 1.6f, 41, 46, OLV_D);                 // вытяжная труба (слева, как на чертеже)
+        m.CylY(-6f, 15.5f, 1.3f, 46, 47, T26Design.STL);
+        m.CylY(0f, 15f, 2.6f, 41, 43, OLV_D);                    // купол люка
+        m.CylY(-3f, -3f, 1.9f, 41, 44, OLV_D);                   // задний люк-грибок
+        m.CylY(6f, 16f, 2.6f, 41, 42, OLV_D);
+        m.CylY(-1f, -4f, 1.2f, 41, 42, OLV_D);
+        m.Box(-10, 41, 2, 9, 42, 10, OLV_L);                     // два листа крыши
+        for (int x = -10; x < 9; x++)
+            foreach (int z in new[] { 2, 6, 9 }) m.Set(x, 41, z, OLV_D);
 
         T26Design.Weather(m, 0);
         return m;
@@ -201,44 +236,38 @@ public static class BT5Design
             }
     }
 
-    // маска как на чертеже: широкая цилиндрическая "люлька" (ось вдоль x, скруглена сверху спереди),
-    // на ней квадратная плита с круглым бобышкой пушки и коробочка спаренного пулемёта слева-снизу
+    // маска как на чертеже: широкая "люлька" (в профиле полуэллипс, плоская сзади), на ней плита
+    // с круглой бобышкой пушки, ступенчатый ствол и коробочка спаренного пулемёта слева-снизу
     public static VoxelModel BuildGun()
     {
         var m = new VoxelModel();
         const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
+        const float AX = 35f;
 
-        // люлька 13 x 8.6 вокселей, профиль сбоку - "D": плоская сзади, закругление сверху спереди
         for (int x = -7; x < 7; x++)
-            for (int y = 30; y < 38; y++)
-                for (int z = 22; z < 28; z++)
+            for (int y = 28; y < 40; y++)
+                for (int z = 20; z < 28; z++)
                 {
                     float fy = y + 0.5f, fz = z + 0.5f;
-                    if (fz > 23.5f && fy > 34.2f)
+                    if (fz > 22f)
                     {
-                        float dz = fz - 23.5f, dy = fy - 34.2f;
-                        if (dz * dz + dy * dy > 4.1f * 4.1f) continue;   // скругление
+                        float ez = (fz - 22f) / 5.5f, ey = (fy - 33.9f) / 4.3f;
+                        if (ez * ez + ey * ey > 1f) continue;
                     }
+                    else if (Math.Abs(fy - 33.9f) > 4.3f) continue;
                     int c = OLV;
-                    if (Math.Abs(x + 0.5f) > 6f) c = OLV_D;                 // торцы потемнее
-                    else if (y == 37 || (z == 27 && y > 33)) c = OLV_L;     // светлая кромка на скруглении
+                    if (Math.Abs(x + 0.5f) > 6f) c = OLV_D;
+                    else if (fz > 26.5f) c = OLV_L;
                     m.Set(x, y, z, c);
                 }
-        // квадратная плита на лице люльки
-        m.Box(-4, 31, 28, 4, 38, 29, OLV_L);
-        m.Box(-4, 31, 28, -3, 38, 29, OLV);                            // рамка плиты слева
-        m.Box(3, 31, 28, 4, 38, 29, OLV);                              // и справа
-        // бобышка пушки
-        CylZ(m, 0f, 36f, 2.9f, 28, 30, OLV_D);
-        // ствол: толстая рубашка, ступень потоньше, тонкий ствол с дульным срезом
-        CylZ(m, 0f, 36f, 2.1f, 30, 35, OLV);
-        CylZ(m, 0f, 36f, 2.1f, 34, 35, OLV_D);
-        CylZ(m, 0f, 36f, 1.6f, 35, 41, OLV_D);
-        CylZ(m, 0f, 36f, 1.0f, 41, 51, OLV_D);
-        CylZ(m, 0f, 36f, 1.0f, 50, 51, T26Design.BLK);
-        // спаренный пулемёт: коробка слева-снизу и ствол пулемёта
-        m.Box(-6, 31, 27, -3, 34, 32, OLV_D);
-        m.Box(-5, 32, 32, -4, 33, 36, T26Design.BLK);
+        m.Box(-4, 30, 27, 4, 37, 28, OLV_L); m.Box(-4, 30, 27, -3, 37, 28, OLV); m.Box(3, 30, 27, 4, 37, 28, OLV);
+        CylZ(m, 0f, AX, 2.9f, 27, 29, OLV_D);                      // бобышка
+        CylZ(m, 0f, AX, 2.0f, 28, 35, OLV);                        // толстая рубашка
+        CylZ(m, 0f, AX, 2.0f, 34, 36, OLV_D);
+        CylZ(m, 0f, 35.5f, 1.6f, 36, 41, OLV_D);                   // ступень
+        CylZ(m, 0f, AX, 1.0f, 41, 51, OLV_D);                      // тонкий ствол
+        CylZ(m, 0f, AX, 1.0f, 50, 51, T26Design.BLK);
+        m.Box(-6, 32, 26, -3, 34, 30, OLV_D);                      // коробка спаренного пулемёта
         return m;
     }
 

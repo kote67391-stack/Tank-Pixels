@@ -331,8 +331,8 @@ public static class T26Layout
                 Z(3, 0, 11.5f, 26.5f, -8f, 7f, 5f, 36f),
                 Z(0, 0, -19.5f, 9f, 0.3f, 5f, 18f, 108f),       // гусеницы
                 Z(0, 0, 19.5f, 9f, 0.3f, 5f, 18f, 108f),
-                variant == 2 ? Z(2, 1, 0f, 6.5f, 3.9f, 25.5f, 13f, 42f) : Z(2, 1, 0f, 6.2f, 2f, 24f, 12.5f, 27.5f),   // башня (локально от погона)
-                variant == 2 ? Z(1, 2, 0f, -1f, 11.5f, 8f, 8f, 27f) : Z(1, 2, 0f, 0f, 10f, 6f, 6f, 22f),                // пушка (локально от оси)
+                variant == 2 ? Z(2, 1, 0f, 6.5f, 1.9f, 27f, 13f, 38.5f) : Z(2, 1, 0f, 6.2f, 2f, 24f, 12.5f, 27.5f),   // башня (локально от погона)
+                variant == 2 ? Z(1, 2, 0f, 0f, 10.5f, 14f, 9f, 29f) : Z(1, 2, 0f, 0f, 10f, 6f, 6f, 22f),                // пушка (локально от оси)
             };
         return new[]
         {
@@ -371,7 +371,7 @@ public static class T26Layout
     // коробка башни (в её локальных координатах)
     public static void TurretBox(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 2) { center = new Vector3(0f, 6.5f, 3.9f); size = new Vector3(25.5f, 13f, 42f); }
+        if (variant == 2) { center = new Vector3(0f, 6.5f, 1.9f); size = new Vector3(27f, 13f, 38.5f); }
         else if (variant == 1) { center = new Vector3(0f, 6.2f, 2f); size = new Vector3(24f, 12.5f, 27.5f); }
         else { center = new Vector3(0f, 6.5f, -5f); size = new Vector3(28f, 13f, 40f); }
     }
