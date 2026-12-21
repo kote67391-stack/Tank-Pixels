@@ -830,7 +830,13 @@ namespace T26Voxel
             }
             else
             {
-                T26Fx.Boom(hit.point, 0.8f, new Color(0.7f, 0.65f, 0.55f));
+                // земля (смотрит вверх, не обломки): воронка и грязь; стена или остов: только вспышка
+                if (hit.normal.y > 0.7f && hit.collider.attachedRigidbody == null && hit.collider.GetComponentInParent<T26Wreck>() == null)
+                {
+                    T26Crater.Make(hit.point, hit.normal);
+                    T26Fx.Boom(hit.point + hit.normal * 0.15f, 0.6f, new Color(1f, 0.65f, 0.2f));
+                }
+                else T26Fx.Boom(hit.point, 0.8f, new Color(0.7f, 0.65f, 0.55f));
                 T26Audio.Impact(hit.point);
             }
             Destroy(gameObject);
