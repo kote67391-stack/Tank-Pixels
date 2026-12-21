@@ -206,44 +206,115 @@ public static class BT5Design
         return false;
     }
 
+    // самый внешний занятый x в строке (y,z) со стороны sg; int.MinValue если пусто
+    static int WallX(VoxelModel m, int y, int z, int sg)
+    {
+        if (sg > 0) { for (int x = 16; x >= -16; x--) if (m.Has(x, y, z)) return x; }
+        else { for (int x = -17; x <= 16; x++) if (m.Has(x, y, z)) return x; }
+        return int.MinValue;
+    }
+    static int ColorAt(VoxelModel m, int x, int y, int z)
+    {
+        byte c;
+        return m.V.TryGetValue(new Int3(x, y, z), out c) ? c : -1;
+    }
+
     public static VoxelModel BuildTurret()
     {
         var m = new VoxelModel();
         const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
-        m.CylY(0f, 7f, 11.5f, 28, 29, OLV_D);                    // шейка погона
+        const int TOP = 41, BUS = 32, ZS = 7;      // крыша y=41, низ кормовой ниши y=32, стык цилиндра и ниши z=7
+
+        // шея под нишей (круг вокруг оси башни) - тёмная, в тени
+        for (int x = -12; x < 12; x++)
+            for (int z = -5; z < 28; z++)
+                if ((x + .5f) * (x + .5f) + (z + .5f - 7f) * (z + .5f - 7f) <= 10.5f * 10.5f)
+                    for (int y = 28; y < BUS; y++) m.Set(x, y, z, OLV_D);
+        // два яруса: цилиндрическая передняя часть от палубы, кормовая ниша с нависанием
         for (int x = -15; x < 15; x++)
             for (int z = -13; z < 28; z++)
-                for (int y = 29; y < 41; y++)
-                    if (TurIn(x, z, (y - 29) / 11f)) m.Set(x, y, z, OLV);
-        // заклёпки по краю на двух уровнях
-        foreach (int ry in new[] { 31, 36 })
+                for (int y = 28; y < TOP; y++)
+                {
+                    float k = Math.Max(0, y - 29) / 11f;
+                    if (!TurIn(x, z, k)) continue;
+                    if (y < BUS && z < ZS) continue;   // под нишей - только шея
+                    m.Set(x, y, z, OLV);
+                }
+        // крыша: светлая плита, по краю фаска
+        for (int x = -15; x < 15; x++)
+            for (int z = -13; z < 28; z++)
+                if (m.Has(x, TOP - 1, z)) m.Set(x, TOP - 1, z, TurIn(x, z, 1.6f) ? OLV_L : OLV);
+        // вертикальные стыки листов на бортах (тёмная линия + светлая кромка рядом)
+        int[,] seams = { { 7, 8 }, { -6, -7 }, { -10, 9999 } };
+        for (int i = 0; i < 3; i++)
         {
-            float k = (ry - 29) / 11f;
-            for (int x = -15; x < 15; x++)
-                for (int z = -13; z < 28; z++)
-                    if (m.Has(x, ry, z) && !(TurIn(x + 1, z, k) && TurIn(x - 1, z, k) && TurIn(x, z + 1, k) && TurIn(x, z - 1, k)))
-                        if (((x + z) % 3 + 3) % 3 == 0) m.Set(x, ry, z, OLV_D);
+            int zs = seams[i, 0], zl = seams[i, 1];
+            for (int y = 28; y < TOP - 1; y++)
+                for (int sg = 1; sg >= -1; sg -= 2)
+                {
+                    int x = WallX(m, y, zs, sg);
+                    if (x != int.MinValue && ColorAt(m, x, y, zs) == OLV) m.Set(x, y, zs, OLV_D);
+                    if (zl != 9999)
+                    {
+                        x = WallX(m, y, zl, sg);
+                        if (x != int.MinValue && ColorAt(m, x, y, zl) == OLV) m.Set(x, y, zl, OLV_L);
+                    }
+                }
         }
+        // выступающие прямоугольные накладки (лючки) на бортах
+        int[,] lugs = { { 16, 18, 33, 37 }, { 1, 3, 33, 37 } };
+        for (int i = 0; i < 2; i++)
+            for (int sg = 1; sg >= -1; sg -= 2)
+                for (int z = lugs[i, 0]; z < lugs[i, 1]; z++)
+                    for (int y = lugs[i, 2]; y < lugs[i, 3]; y++)
+                    {
+                        int x = WallX(m, y, z, sg);
+                        if (x == int.MinValue) continue;
+                        m.Set(sg > 0 ? x + 1 : x - 1, y, z, y > lugs[i, 2] ? OLV_L : OLV_D);
+                    }
+        // заклёпки вдоль стыков и по поясу
+        int[][] rivets = { new[] { 9, 34, 38 }, new[] { -4, 34, 38 }, new[] { 20, 32, 38 }, new[] { 12, 31 }, new[] { -8, 36 } };
+        for (int sg = 1; sg >= -1; sg -= 2)
+            foreach (var rv in rivets)
+                for (int j = 1; j < rv.Length; j++)
+                {
+                    int x = WallX(m, rv[j], rv[0], sg);
+                    if (x != int.MinValue && ColorAt(m, x, rv[j], rv[0]) == OLV) m.Set(x, rv[j], rv[0], OLV_L);
+                }
+        // рамка выреза под маску орудия на лбу
+        for (int x = -7; x < 7; x++)
+            for (int y = 30; y < 39; y++)
+            {
+                if (!(x == -7 || x == 6 || y == 30 || y == 38)) continue;
+                for (int z = 27; z > 10; z--)
+                    if (m.Has(x, y, z)) { m.Set(x, y, z, OLV_D); break; }
+            }
         // верхняя точка колонки (для люков на крыше)
         System.Func<int, int, int> topY = (x, z) =>
         {
-            for (int y = 48; y > 28; y--) if (m.Has(x, y, z)) return y;
+            for (int y = 48; y > 27; y--) if (m.Has(x, y, z)) return y;
             return -1;
         };
-        for (int x = 1; x < 9; x++)
-            for (int z = -6; z < 5; z++)
-                if (x == 1 || x == 8 || z == -6 || z == 4) { int y = topY(x, z); if (y >= 0) m.Set(x, y, z, OLV_D); }
-        m.CylY(-6f, 15.5f, 1.6f, 41, 46, OLV_D);                 // вытяжная труба (слева, как на чертеже)
-        m.CylY(-6f, 15.5f, 1.3f, 46, 47, T26Design.STL);
-        m.CylY(0f, 15f, 2.6f, 41, 43, OLV_D);                    // купол люка
-        m.CylY(-3f, -3f, 1.9f, 41, 44, OLV_D);                   // задний люк-грибок
-        m.CylY(6f, 16f, 2.6f, 41, 42, OLV_D);
-        m.CylY(-1f, -4f, 1.2f, 41, 42, OLV_D);
-        m.Box(-10, 41, 2, 9, 42, 10, OLV_L);                     // два листа крыши
-        for (int x = -10; x < 9; x++)
-            foreach (int z in new[] { 2, 6, 9 }) m.Set(x, 41, z, OLV_D);
-
-        T26Design.Weather(m, 0);
+        // две плиты крыши со швами (z 2..10) и болтовые накладки
+        for (int z = 2; z < 11; z++)
+            for (int x = -9; x < 10; x++)
+                if (x == 0 || z == 2 || z == 10)
+                    if (topY(x, z) == TOP - 1) m.Set(x, TOP - 1, z, OLV_D);
+        foreach (int bx in new[] { 7, 2, -2, -7 })
+            for (int dx = 0; dx < 2; dx++)
+                for (int dz = 0; dz < 2; dz++)
+                    if (topY(bx + dx, 11 + dz) == TOP - 1) m.Set(bx + dx, TOP - 1, 11 + dz, (dx + dz) % 2 == 0 ? OLV_D : OLV_L);
+        m.CylY(0f, 15f, 2.6f, TOP, TOP + 2, OLV_D); m.CylY(0f, 15f, 1.6f, TOP + 2, TOP + 3, OLV_L);      // купол командирского люка
+        m.CylY(-6f, 15.5f, 1.6f, TOP, TOP + 5, OLV_D); m.CylY(-6f, 15.5f, 1.3f, TOP + 5, TOP + 6, T26Design.STL);   // вытяжная труба
+        for (int x = -9; x < 9; x++)                                                                      // низкое кольцо люка (правый борт)
+            for (int z = 11; z < 20; z++)
+            {
+                float d = (float)Math.Sqrt((x + .5f - 5.5f) * (x + .5f - 5.5f) + (z + .5f - 15f) * (z + .5f - 15f));
+                if (d >= 1.3f && d <= 2.4f) m.Set(x, TOP, z, OLV_D);
+            }
+        m.CylY(-3f, -3f, 1.9f, TOP, TOP + 2, OLV_D); m.CylY(-3f, -3f, 1.0f, TOP + 2, TOP + 3, OLV_L);     // задний люк-грибок
+        m.CylY(-4f, 0f, 1.2f, TOP, TOP + 3, OLV_D);                                                     // колпачок рядом
+        // краска башни ровная, как на чертеже (без крапа)
         return m;
     }
 
