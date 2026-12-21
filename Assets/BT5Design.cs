@@ -281,13 +281,13 @@ public static class BT5Design
                     int x = WallX(m, rv[j], rv[0], sg);
                     if (x != int.MinValue && ColorAt(m, x, rv[j], rv[0]) == OLV) m.Set(x, rv[j], rv[0], OLV_L);
                 }
-        // рамка выреза под маску орудия на лбу
-        for (int x = -7; x < 7; x++)
-            for (int y = 30; y < 39; y++)
+        // фланец маски на лбу: выступающая рамка с заклёпками
+        for (int x = -8; x < 8; x++)
+            for (int y = 29; y < 41; y++)
             {
-                if (!(x == -7 || x == 6 || y == 30 || y == 38)) continue;
+                if (!(x == -8 || x == 7 || y == 29 || y == 40)) continue;
                 for (int z = 27; z > 10; z--)
-                    if (m.Has(x, y, z)) { m.Set(x, y, z, OLV_D); break; }
+                    if (m.Has(x, y, z)) { m.Set(x, y, z + 1, ((x + y) % 3 + 3) % 3 == 0 ? OLV_L : OLV); break; }
             }
         // верхняя точка колонки (для люков на крыше)
         System.Func<int, int, int> topY = (x, z) =>
@@ -332,38 +332,39 @@ public static class BT5Design
             }
     }
 
-    // маска как на чертеже: широкая "люлька" (в профиле полуэллипс, плоская сзади), на ней плита
-    // с круглой бобышкой пушки, ступенчатый ствол и коробочка спаренного пулемёта слева-снизу
+    // маска как на чертеже: горизонтальный полуцилиндр с тёмными щёками, плоская лицевая плита
+    // с болтами, обойма ствола, щель прицела, окошко, ступенчатый ствол и короб пулемёта слева-снизу
     public static VoxelModel BuildGun()
     {
         var m = new VoxelModel();
-        const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D;
+        const int OLV = T26Design.OLV, OLV_L = T26Design.OLV_L, OLV_D = T26Design.OLV_D, BLK = T26Design.BLK;
         const float AX = 35f;
 
         for (int x = -7; x < 7; x++)
-            for (int y = 28; y < 40; y++)
+            for (int y = 30; y < 40; y++)
                 for (int z = 20; z < 28; z++)
                 {
-                    float fy = y + 0.5f, fz = z + 0.5f;
-                    if (fz > 22f)
-                    {
-                        float ez = (fz - 22f) / 5.5f, ey = (fy - 33.9f) / 4.3f;
-                        if (ez * ez + ey * ey > 1f) continue;
-                    }
-                    else if (Math.Abs(fy - 33.9f) > 4.3f) continue;
+                    float fy = y + 0.5f - 35f, fz = z + 0.5f - 23f;
+                    if (fz > 0f && (fz / 5f) * (fz / 5f) + (fy / 4.8f) * (fy / 4.8f) > 1f) continue;
                     int c = OLV;
-                    if (Math.Abs(x + 0.5f) > 6f) c = OLV_D;
-                    else if (fz > 26.5f) c = OLV_L;
+                    if (x == -7 || x == 6) c = OLV_D;
+                    else if (x == -6 || x == 5) c = OLV_L;
                     m.Set(x, y, z, c);
                 }
-        m.Box(-4, 30, 27, 4, 37, 28, OLV_L); m.Box(-4, 30, 27, -3, 37, 28, OLV); m.Box(3, 30, 27, 4, 37, 28, OLV);
-        CylZ(m, 0f, AX, 2.9f, 27, 29, OLV_D);                      // бобышка
-        CylZ(m, 0f, AX, 2.0f, 28, 35, OLV);                        // толстая рубашка
+        m.Box(-4, 32, 27, 4, 39, 29, OLV);                         // плоская лицевая плита
+        for (int x = -4; x < 4; x++) { m.Set(x, 38, 28, OLV_L); m.Set(x, 32, 28, OLV_D); }
+        for (int y = 32; y < 39; y++) { m.Set(-4, y, 28, OLV_L); m.Set(3, y, 28, OLV_D); }
+        m.Set(-4, 32, 29, OLV_L); m.Set(3, 32, 29, OLV_L);          // болты
+        m.Set(-4, 38, 29, OLV_L); m.Set(3, 38, 29, OLV_L);
+        m.Box(2, 33, 28, 3, 37, 29, BLK);                          // щель прицела
+        m.Box(-3, 37, 28, -2, 38, 29, BLK);                        // окошко сверху
+        CylZ(m, 0f, AX, 2.5f, 29, 30, OLV_D);                      // обойма ствола
+        CylZ(m, 0f, AX, 2.0f, 29, 35, OLV);                        // толстая рубашка
         CylZ(m, 0f, AX, 2.0f, 34, 36, OLV_D);
         CylZ(m, 0f, 35.5f, 1.6f, 36, 41, OLV_D);                   // ступень
         CylZ(m, 0f, AX, 1.0f, 41, 51, OLV_D);                      // тонкий ствол
-        CylZ(m, 0f, AX, 1.0f, 50, 51, T26Design.BLK);
-        m.Box(-6, 32, 26, -3, 34, 30, OLV_D);                      // коробка спаренного пулемёта
+        CylZ(m, 0f, AX, 1.0f, 50, 51, BLK);
+        m.Box(-4, 31, 27, -2, 33, 31, OLV_D); m.Set(-4, 31, 30, BLK);  // короб спаренного пулемёта
         return m;
     }
 
