@@ -29,7 +29,7 @@ public class T26Hangar : MonoBehaviour
     };
 
     [Tooltip("Сколько секунд идёт 'загрузка'")]
-    public float loadSeconds = 7f;
+    public float loadSeconds = 10f;
 
     const int HangarLayer = 31;
     static readonly Vector3 C = new Vector3(0f, 400f, 0f);   // ангар построен высоко в небе, чтобы не мешать игре
@@ -108,7 +108,7 @@ public class T26Hangar : MonoBehaviour
         pc = FindFirstObjectByType<T26Controller>();
         BuildHangar();
         Paint(tank, Camo);
-        BuildBattle();
+        LoadSlides();
     }
 
     void OnDestroy()
@@ -126,7 +126,6 @@ public class T26Hangar : MonoBehaviour
 
     void Cleanup()
     {
-        RestoreFog();
         if (cam != null) cam.targetTexture = null;
         if (rt != null) { rt.Release(); Destroy(rt); rt = null; }
         if (root != null) Destroy(root);
@@ -140,26 +139,18 @@ public class T26Hangar : MonoBehaviour
         if (root != null)
         {
             float t = ut - t0;
-            if (stage == Stage.Loading && battleRoot != null)
-            {
-                UpdateBattle(Time.unscaledDeltaTime, t);
-            }
-            else
-            {
-                if (battleRoot != null) EndBattle();
-                // камера медленно облетает танк
-                if (Time.unscaledTime - lastDrag > 3f) autoAng += Time.unscaledDeltaTime * 6f;
-                float ang = 35f + autoAng + dragAng;
-                float rad = 9.5f + Mathf.Sin(t * 0.3f) * 0.6f;
-                float hgt = 2.6f + Mathf.Sin(t * 0.45f) * 0.35f;
-                Vector3 target = C + new Vector3(0f, 1.5f, 0f);
-                Vector3 p = target + new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad) * rad, hgt - 1.5f, Mathf.Cos(ang * Mathf.Deg2Rad) * rad);
-                cam.transform.position = p;
-                cam.transform.LookAt(target);
-                // башня чуть поводит туда-сюда
-                if (tank != null && tank.Turret != null)
-                    tank.Turret.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 0.35f) * 22f, 0f);
-            }
+            // камера медленно облетает танк
+            if (Time.unscaledTime - lastDrag > 3f) autoAng += Time.unscaledDeltaTime * 6f;
+            float ang = 35f + autoAng + dragAng;
+            float rad = 9.5f + Mathf.Sin(t * 0.3f) * 0.6f;
+            float hgt = 2.6f + Mathf.Sin(t * 0.45f) * 0.35f;
+            Vector3 target = C + new Vector3(0f, 1.5f, 0f);
+            Vector3 p = target + new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad) * rad, hgt - 1.5f, Mathf.Cos(ang * Mathf.Deg2Rad) * rad);
+            cam.transform.position = p;
+            cam.transform.LookAt(target);
+            // башня чуть поводит туда-сюда
+            if (tank != null && tank.Turret != null)
+                tank.Turret.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 0.35f) * 22f, 0f);
             EnsureRT();
         }
 
@@ -250,332 +241,49 @@ public class T26Hangar : MonoBehaviour
         tex.Apply(false, false);
     }
 
-    // ============================================================ битва танков на экране загрузки
-    static readonly Vector3 Bo = new Vector3(300f, 400f, 0f);   // арена далеко в стороне от ангара
-    GameObject battleRoot;
-    readonly List<BTank> bt = new List<BTank>();
-    readonly List<Fx> fx = new List<Fx>();
-    Material glowOrange, glowYellow, glowGray;
-    float smokeT;
-    Vector3 wreckPos;
-    bool fogSaved; bool oldFog; Color oldFogColor; FogMode oldFogMode; float oldFogStart, oldFogEnd;
-    static MaterialPropertyBlock mpb;
-    static readonly FieldInfo fPhase = typeof(T26Tank).GetField("phase", BindingFlags.NonPublic | BindingFlags.Instance);
-    static readonly MethodInfo mLinks = typeof(T26Tank).GetMethod("UpdateLinks", BindingFlags.NonPublic | BindingFlags.Instance);
+    // ============================================================ картинки боя на экране загрузки
+    // Берутся из папки Assets/StreamingAssets/Loading (jpg или png). Свои картинки можно просто положить туда же.
+    readonly List<Texture2D> slides = new List<Texture2D>();
 
-    class BTank
+    void LoadSlides()
     {
-        public T26Tank t; public int team; public Vector3 home; public float ph, turretYaw, nextShot, recoil;
-        public Vector3 pos; public float yaw; public Vector3 gunRest;
-    }
-
-    class Fx
-    {
-        public GameObject go; public Renderer r; public Vector3 vel; public float life, max, size; public int kind; public Color col;
-    }
-
-    static void SetCol(Renderer r, Color c)
-    {
-        if (mpb == null) mpb = new MaterialPropertyBlock();
-        r.GetPropertyBlock(mpb);
-        mpb.SetColor("_BaseColor", c);
-        mpb.SetColor("_Color", c);
-        r.SetPropertyBlock(mpb);
-    }
-
-    Fx MakeFx(PrimitiveType type, Vector3 pos, Vector3 scale, Material m, float life, int kind, Color col, Vector3 vel)
-    {
-        var go = GameObject.CreatePrimitive(type);
-        var cd = go.GetComponent<Collider>(); if (cd != null) Destroy(cd);
-        go.transform.SetParent(battleRoot.transform, false);
-        go.transform.position = pos;
-        go.transform.localScale = scale;
-        go.layer = HangarLayer;
-        var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = m;
-        r.shadowCastingMode = ShadowCastingMode.Off;
-        SetCol(r, col);
-        var f = new Fx { go = go, r = r, vel = vel, life = life, max = life, size = scale.x, kind = kind, col = col };
-        fx.Add(f);
-        return f;
-    }
-
-    void BuildBattle()
-    {
-        battleRoot = new GameObject("T26_BattleRoot");
-        battleRoot.transform.SetParent(root.transform, false);
-        glowOrange = Glow(new Color(1f, 0.55f, 0.1f));
-        glowYellow = Glow(new Color(1f, 0.9f, 0.4f));
-        glowGray = Glow(new Color(0.3f, 0.3f, 0.3f));
-
-        Material ground = Mat(new Color(0.34f, 0.28f, 0.19f), 0.05f);
-        Material grass = Mat(new Color(0.26f, 0.36f, 0.16f), 0.05f);
-        Material trunk = Mat(new Color(0.3f, 0.2f, 0.1f), 0.05f);
-        Material leaf = Mat(new Color(0.18f, 0.34f, 0.14f), 0.05f);
-        Material rock = Mat(new Color(0.42f, 0.42f, 0.4f), 0.1f);
-        Material brick = Mat(new Color(0.55f, 0.45f, 0.35f), 0.05f);
-
-        BoxB(new Vector3(0f, -0.1f, 0f), new Vector3(400f, 0.2f, 400f), ground);
-        var rnd = new System.Random(7);
-        for (int i = 0; i < 40; i++)
+        string dir = System.IO.Path.Combine(Application.streamingAssetsPath, "Loading");
+        if (!System.IO.Directory.Exists(dir)) return;
+        var files = System.IO.Directory.GetFiles(dir);
+        System.Array.Sort(files);
+        foreach (var f in files)
         {
-            float x = (float)(rnd.NextDouble() * 120 - 60), z = (float)(rnd.NextDouble() * 120 - 60);
-            if (Mathf.Abs(x) < 26f && Mathf.Abs(z) < 20f && rnd.NextDouble() < 0.7) continue;
-            BoxB(new Vector3(x, 0.01f, z), new Vector3(4f + (float)rnd.NextDouble() * 8f, 0.02f, 4f + (float)rnd.NextDouble() * 8f), grass, false);
-        }
-        for (int i = 0; i < 38; i++)   // деревья
-        {
-            float x = (float)(rnd.NextDouble() * 140 - 70), z = (float)(rnd.NextDouble() * 140 - 70);
-            if (Mathf.Abs(x) < 28f && Mathf.Abs(z) < 22f) continue;
-            float hh = 2.2f + (float)rnd.NextDouble() * 1.8f;
-            BoxB(new Vector3(x, hh * 0.5f, z), new Vector3(0.45f, hh, 0.45f), trunk);
-            BoxB(new Vector3(x, hh + 0.7f, z), new Vector3(2.4f, 1.8f, 2.4f), leaf);
-            BoxB(new Vector3(x, hh + 2.0f, z), new Vector3(1.5f, 1.2f, 1.5f), leaf);
-        }
-        for (int i = 0; i < 26; i++)   // камни
-        {
-            float x = (float)(rnd.NextDouble() * 110 - 55), z = (float)(rnd.NextDouble() * 110 - 55);
-            if (Mathf.Abs(x) < 24f && Mathf.Abs(z) < 18f) continue;
-            float sz = 0.6f + (float)rnd.NextDouble() * 1.4f;
-            BoxB(new Vector3(x, sz * 0.4f, z), new Vector3(sz * 1.3f, sz * 0.8f, sz), rock).transform.rotation = Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f);
-        }
-        // развалины
-        BoxB(new Vector3(-6f, 1.2f, 24f), new Vector3(7f, 2.4f, 0.6f), brick);
-        BoxB(new Vector3(-9f, 2.0f, 24f), new Vector3(1.2f, 4f, 0.6f), brick);
-        BoxB(new Vector3(8f, 1.0f, 26f), new Vector3(5f, 2f, 0.6f), brick);
-        BoxB(new Vector3(11f, 1.6f, 24f), new Vector3(0.6f, 3.2f, 4f), brick);
-
-        // команды: 0 и 1 (танки все одного цвета)
-        Vector3[] homes = { new Vector3(-17f, 0f, -7f), new Vector3(-19f, 0f, 8f), new Vector3(17f, 0f, 6f), new Vector3(19f, 0f, -8f) };
-        int[] teams = { 0, 0, 1, 1 };
-        for (int i = 0; i < 4; i++)
-        {
-            var g = new GameObject("BTank" + i);
-            g.transform.SetParent(battleRoot.transform, false);
-            g.transform.position = Bo + homes[i];
-            var tk = g.AddComponent<T26Tank>();
-            tk.SetVariant(i == 1 ? 1 : (i == 2 ? 2 : 0));   // в битве на экране загрузки участвуют Т-26, БТ-2 и БТ-5
-            Paint(tk, Camo);
-            var b = new BTank { t = tk, team = teams[i], home = homes[i], ph = i * 1.7f, nextShot = 1.2f + i * 0.9f };
-            b.gunRest = tk.Gun != null ? tk.Gun.localPosition : Vector3.zero;
-            b.turretYaw = teams[i] == 0 ? 90f : -90f;
-            bt.Add(b);
-        }
-        // подбитый танк с дымом
-        var wg = new GameObject("BWreck");
-        wg.transform.SetParent(battleRoot.transform, false);
-        wreckPos = Bo + new Vector3(4f, 0f, -17f);
-        wg.transform.position = wreckPos;
-        wg.transform.rotation = Quaternion.Euler(0f, 140f, 0f);
-        var wt = wg.AddComponent<T26Tank>();
-        Paint(wt, 3);
-        if (wt.Turret != null) wt.Turret.localRotation = Quaternion.Euler(0f, 35f, 0f);
-
-        SetLayer(battleRoot);
-
-        // дымка вместо резкого края карты
-        var fogOld = RenderSettings.fog;
-        oldFog = fogOld; oldFogColor = RenderSettings.fogColor; oldFogMode = RenderSettings.fogMode;
-        oldFogStart = RenderSettings.fogStartDistance; oldFogEnd = RenderSettings.fogEndDistance; fogSaved = true;
-        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.52f, 0.42f);
-        RenderSettings.fogStartDistance = 35f; RenderSettings.fogEndDistance = 105f;
-        cam.backgroundColor = new Color(0.62f, 0.52f, 0.42f);
-        cam.farClipPlane = 130f;
-        cam.fieldOfView = 50f;
-    }
-
-    GameObject BoxB(Vector3 pos, Vector3 scale, Material m, bool shadows = true)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        var cd = go.GetComponent<Collider>(); if (cd != null) Destroy(cd);
-        go.transform.SetParent(battleRoot.transform, false);
-        go.transform.position = Bo + pos;
-        go.transform.localScale = scale;
-        go.GetComponent<Renderer>().sharedMaterial = m;
-        if (!shadows) go.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-        return go;
-    }
-
-    void RollTracks(T26Tank t, float units)
-    {
-        if (fPhase == null || mLinks == null) return;
-        try
-        {
-            var ph = (float[])fPhase.GetValue(t);
-            ph[0] += units; ph[1] += units;
-            mLinks.Invoke(t, new object[] { 0 });
-            mLinks.Invoke(t, new object[] { 1 });
-        }
-        catch { }
-    }
-
-    void UpdateBattle(float dt, float t)
-    {
-        // камера кружит над ареной
-        float ang = 20f + t * 7f;
-        float rad = 31f + Mathf.Sin(t * 0.2f) * 3f;
-        float hgt = 4.5f + Mathf.Sin(t * 0.33f) * 1.5f;
-        Vector3 target = Bo + new Vector3(0f, 1.6f, 0f);
-        cam.transform.position = target + new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad) * rad, hgt, Mathf.Cos(ang * Mathf.Deg2Rad) * rad);
-        cam.transform.LookAt(target);
-
-        float w = 0.32f;
-        for (int i = 0; i < bt.Count; i++)
-        {
-            BTank b = bt[i];
-            if (b.t == null) continue;
-            // едет по вытянутой петле, повёрнут по ходу движения
-            float a = w * t + b.ph;
-            Vector3 off = new Vector3(Mathf.Sin(a) * 5f, 0f, Mathf.Cos(a * 0.7f) * 6f);
-            Vector3 vel = new Vector3(Mathf.Cos(a) * 5f * w, 0f, -Mathf.Sin(a * 0.7f) * 0.7f * 6f * w);
-            Vector3 pos = Bo + b.home + off;
-            float yaw = vel.sqrMagnitude > 1e-4f ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : b.yaw;
-            b.yaw = yaw; b.pos = pos;
-            b.t.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            RollTracks(b.t, vel.magnitude * dt / b.t.voxelSize);
-
-            // башня следит за ближайшим врагом
-            BTank en = null; float best = 1e9f;
-            for (int j = 0; j < bt.Count; j++)
-                if (bt[j].team != b.team && bt[j].t != null) { float d = (bt[j].pos - pos).sqrMagnitude; if (d < best) { best = d; en = bt[j]; } }
-            if (en != null && b.t.Turret != null)
-            {
-                Vector3 dv = en.pos - pos;
-                float want = Mathf.Atan2(dv.x, dv.z) * Mathf.Rad2Deg;
-                b.turretYaw = Mathf.MoveTowardsAngle(b.turretYaw, want, 45f * dt);
-                b.t.Turret.rotation = Quaternion.Euler(0f, b.turretYaw, 0f);
-
-                if (t >= b.nextShot && Mathf.Abs(Mathf.DeltaAngle(b.turretYaw, want)) < 5f)
-                {
-                    b.nextShot = t + Random.Range(2.4f, 4.6f);
-                    BattleFire(b, en);
-                }
-            }
-            // откат пушки
-            b.recoil = Mathf.MoveTowards(b.recoil, 0f, dt * 3.5f);
-            if (b.t.Gun != null) b.t.Gun.localPosition = b.gunRest - Vector3.forward * (b.recoil * 0.3f);
-        }
-
-        // дым над подбитым танком
-        smokeT -= dt;
-        if (smokeT <= 0f)
-        {
-            smokeT = 0.3f;
-            Vector3 sp = wreckPos + new Vector3(Random.Range(-0.5f, 0.5f), 1.9f, Random.Range(-0.5f, 0.5f));
-            var f = MakeFx(PrimitiveType.Cube, sp, Vector3.one * 0.5f, glowGray, 3.2f, 4, new Color(0.28f, 0.28f, 0.28f), new Vector3(Random.Range(-0.2f, 0.2f), 1.3f, Random.Range(-0.2f, 0.2f)));
-            if (Random.value < 0.45f)
-                MakeFx(PrimitiveType.Cube, sp, Vector3.one * 0.3f, glowOrange, 0.6f, 5, new Color(1f, 0.5f, 0.1f), new Vector3(0f, 0.7f, 0f));
-        }
-
-        UpdateFx(dt);
-    }
-
-    void BattleFire(BTank b, BTank en)
-    {
-        Transform mz = b.t.Muzzle != null ? b.t.Muzzle : b.t.transform;
-        Vector3 from = mz.position;
-        Vector3 aim = en.pos + Vector3.up * 1.4f;
-        if (Random.value < 0.5f)   // промах - снаряд уходит рядом
-            aim += new Vector3(Random.Range(-4f, 4f), Random.Range(-1.2f, 0.4f), Random.Range(-4f, 4f));
-        Vector3 dir = (aim - from).normalized;
-        float dist = Vector3.Distance(from, aim);
-        float speed = 55f;
-        b.recoil = 1f;
-        // вспышка и дым у дула
-        MakeFx(PrimitiveType.Sphere, from + dir * 0.4f, Vector3.one * 0.9f, glowYellow, 0.18f, 1, new Color(1f, 0.85f, 0.4f), Vector3.zero);
-        for (int i = 0; i < 3; i++)
-            MakeFx(PrimitiveType.Cube, from + dir * 0.6f, Vector3.one * 0.3f, glowGray, 1.2f, 4, new Color(0.5f, 0.5f, 0.5f), dir * Random.Range(1f, 3f) + new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.1f, 0.8f), Random.Range(-0.4f, 0.4f)));
-        // снаряд
-        var sh = MakeFx(PrimitiveType.Cube, from + dir * 0.8f, new Vector3(0.1f, 0.1f, 0.5f), glowYellow, dist / speed, 0, new Color(1f, 0.9f, 0.4f), dir * speed);
-        sh.go.transform.rotation = Quaternion.LookRotation(dir);
-    }
-
-    void Explode(Vector3 p)
-    {
-        MakeFx(PrimitiveType.Sphere, p, Vector3.one * 0.5f, glowOrange, 0.55f, 2, new Color(1f, 0.7f, 0.2f), Vector3.zero);
-        MakeFx(PrimitiveType.Sphere, p, Vector3.one * 0.3f, glowYellow, 0.2f, 1, new Color(1f, 0.95f, 0.6f), Vector3.zero);
-        Material dirt = glowGray;
-        for (int i = 0; i < 9; i++)
-        {
-            float sz = Random.Range(0.1f, 0.25f);
-            Color c = Random.value < 0.5f ? new Color(0.35f, 0.28f, 0.18f) : new Color(0.25f, 0.25f, 0.25f);
-            var v = new Vector3(Random.Range(-4f, 4f), Random.Range(4f, 9f), Random.Range(-4f, 4f));
-            MakeFx(PrimitiveType.Cube, p, Vector3.one * sz, dirt, Random.Range(0.9f, 1.4f), 3, c, v);
-        }
-        for (int i = 0; i < 3; i++)
-            MakeFx(PrimitiveType.Cube, p, Vector3.one * 0.4f, glowGray, 2.2f, 4, new Color(0.3f, 0.3f, 0.3f), new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1f, 2f), Random.Range(-0.5f, 0.5f)));
-    }
-
-    void UpdateFx(float dt)
-    {
-        for (int i = fx.Count - 1; i >= 0; i--)
-        {
-            Fx f = fx[i];
-            if (f.go == null) { fx.RemoveAt(i); continue; }
-            f.life -= dt;
-            float k = 1f - Mathf.Clamp01(f.life / f.max);
-            Transform tr = f.go.transform;
-            switch (f.kind)
-            {
-                case 0:   // снаряд
-                    tr.position += f.vel * dt;
-                    if (f.life <= 0f) Explode(tr.position);
-                    break;
-                case 1:   // вспышка
-                    tr.localScale = Vector3.one * (f.size * (1f + k) * (1f - k * k));
-                    break;
-                case 2:   // взрыв: жёлтый -> оранжевый -> тёмный
-                    {
-                        float sc = f.size + k * 3.2f;
-                        tr.localScale = Vector3.one * (sc * (1f - Mathf.Pow(k, 3f)));
-                        Color c = k < 0.5f ? Color.Lerp(new Color(1f, 0.8f, 0.3f), new Color(1f, 0.4f, 0.05f), k * 2f)
-                                           : Color.Lerp(new Color(1f, 0.4f, 0.05f), new Color(0.12f, 0.1f, 0.1f), (k - 0.5f) * 2f);
-                        SetCol(f.r, c);
-                        break;
-                    }
-                case 3:   // осколки
-                    f.vel.y -= 14f * dt;
-                    tr.position += f.vel * dt;
-                    if (tr.position.y < Bo.y + 0.06f) { var pp = tr.position; pp.y = Bo.y + 0.06f; tr.position = pp; f.vel = Vector3.zero; }
-                    tr.Rotate(240f * dt, 180f * dt, 0f);
-                    if (k > 0.8f) tr.localScale = Vector3.one * (f.size * (1f - (k - 0.8f) * 5f));
-                    break;
-                case 4:   // дым
-                    tr.position += f.vel * dt;
-                    tr.localScale = Vector3.one * (f.size + k * 1.1f) * (1f - Mathf.Pow(k, 4f));
-                    SetCol(f.r, Color.Lerp(f.col, new Color(0.12f, 0.12f, 0.12f), k));
-                    break;
-                case 5:   // искры огня
-                    tr.position += f.vel * dt;
-                    tr.localScale = Vector3.one * (f.size * (1f - k));
-                    break;
-            }
-            if (f.life <= 0f)
-            {
-                Destroy(f.go);
-                fx.RemoveAt(i);
-            }
+            string ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
+            if (ext != ".jpg" && ext != ".jpeg" && ext != ".png") continue;
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            made.Add(tex);
+            if (tex.LoadImage(System.IO.File.ReadAllBytes(f))) slides.Add(tex);
         }
     }
 
-    void EndBattle()
+    // картинка на весь экран с медленным приближением; следующая плавно проявляется поверх
+    void DrawSlides(float w, float h, float t)
     {
-        if (battleRoot != null) Destroy(battleRoot);
-        battleRoot = null;
-        bt.Clear(); fx.Clear();
-        RestoreFog();
-        cam.backgroundColor = new Color(0.04f, 0.04f, 0.05f);
-        cam.farClipPlane = 80f;
-        cam.fieldOfView = 40f;
+        if (slides.Count == 0) return;
+        float dur = Mathf.Max(2f, loadSeconds / slides.Count);
+        const float Fade = 0.6f;
+        int n = Mathf.FloorToInt(t / dur);
+        float local = t - n * dur;
+        if (n > 0 && local < Fade)
+        {
+            DrawSlide(slides[(n - 1) % slides.Count], w, h, (dur + local) / (dur + Fade), 1f);
+            DrawSlide(slides[n % slides.Count], w, h, local / (dur + Fade), local / Fade);
+        }
+        else DrawSlide(slides[n % slides.Count], w, h, local / (dur + Fade), 1f);
+        GUI.color = Color.white;
     }
 
-    void RestoreFog()
+    static void DrawSlide(Texture2D tex, float w, float h, float zoom, float alpha)
     {
-        if (!fogSaved) return;
-        RenderSettings.fog = oldFog; RenderSettings.fogColor = oldFogColor; RenderSettings.fogMode = oldFogMode;
-        RenderSettings.fogStartDistance = oldFogStart; RenderSettings.fogEndDistance = oldFogEnd;
-        fogSaved = false;
+        float k = 1f + 0.08f * Mathf.Clamp01(zoom);
+        GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+        GUI.DrawTexture(new Rect(-w * (k - 1f) * 0.5f, -h * (k - 1f) * 0.5f, w * k, h * k), tex, ScaleMode.ScaleAndCrop, false);
     }
 
     void EnsureRT()
@@ -986,6 +694,7 @@ public class T26Hangar : MonoBehaviour
             {
                 GUI.color = Color.white;
                 GUI.DrawTexture(new Rect(0, 0, w, h), rt, ScaleMode.StretchToFill, false);
+                if (stage == Stage.Loading) DrawSlides(w, h, Time.unscaledTime - t0);
                 for (int i = 0; i < 8; i++)
                 {
                     float k = i / 8f;
