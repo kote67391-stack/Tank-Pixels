@@ -661,6 +661,15 @@ public static class T26Design
         m.Box(0, 0, 1, 5, 1, 2, TRK);
         return m;
     }
+
+    // BT-5: светлая тонкая цепь (как на чертеже), оба ряда светлые
+    public static VoxelModel BuildLinkLight()
+    {
+        var m = new VoxelModel();
+        m.Box(0, 0, 0, 5, 1, 2, TRK_L);
+        m.Set(2, 0, 0, STL);
+        return m;
+    }
 }
 
 // ===== UNITY PART ===========================================================
@@ -849,7 +858,7 @@ public class T26Tank : MonoBehaviour
         sTopEnd = -1f;
         int n = Mathf.RoundToInt(path.Total / 2f);
         linkPitch = path.Total / n;
-        Mesh linkMesh = CachedMesh("TrackLink", T26Design.BuildLink, new Vector3(2.5f, 0.5f, 1f));
+        Mesh linkMesh = CachedMesh("TrackLink", variant == 2 ? (System.Func<VoxelModel>)T26Design.BuildLinkLight : T26Design.BuildLink, new Vector3(2.5f, 0.5f, 1f));
         for (int side = 0; side < 2; side++)
         {
             var holder = new GameObject(side == 0 ? "Right_Track" : "Left_Track").transform;
