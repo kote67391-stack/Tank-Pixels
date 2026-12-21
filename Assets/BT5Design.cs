@@ -89,7 +89,13 @@ public static class BT5Design
             {
                 int a = sg > 0 ? xi : -xo, b = sg > 0 ? xo : -xi;
                 m.Box(a, top - 2, z, b, top, z + 1, OLV);
-                if (box) m.Box(a, bot, z, b, top - 2, z + 1, OLV_D);
+                if (box)
+                {
+                    // борт-крыло: светлая стенка выше полки, полка-фендер, тёмная подрезанная часть под ней
+                    m.Box(a, 22, z, b, top - 2, z + 1, OLV);
+                    if (sg > 0) m.Box(a, bot, z, b - 1, 22, z + 1, OLV_D);
+                    else m.Box(a + 1, bot, z, b, 22, z + 1, OLV_D);
+                }
                 else
                 {
                     int a2 = sg > 0 ? 20 : -xo, b2 = sg > 0 ? xo : -20;
@@ -107,7 +113,17 @@ public static class BT5Design
             int t = z < 22 ? WingTop(z) : SlabTop(z);
             m.Set(21, t - 1, z, OLV_L); m.Set(-22, t - 1, z, OLV_L);
         }
+        for (int z = -50; z < 22; z++)             // полка-фендер: светлая кромка по наружному краю
+        {
+            m.Set(21, 22, z, OLV_L); m.Set(-22, 22, z, OLV_L);
+            m.Set(21, 23, z, OLV_L); m.Set(-22, 23, z, OLV_L);
+        }
         for (int z = -48; z < 22; z += 6) { m.Set(21, 25, z, OLV_L); m.Set(-22, 25, z, OLV_L); }   // заклёпочный пояс
+        foreach (int zs in new[] { -41, -23, -5, 15 })   // вертикальные стыки листов на борту
+        {
+            int tz = WingTop(zs);
+            for (int y = 24; y < tz - 1; y++) { m.Set(21, y, zs, OLV_D); m.Set(-22, y, zs, OLV_D); }
+        }
         // корма: центр заканчивается раньше бортов; задний лист закрывает сердцевину
         m.Box(-15, 14, -48, 15, 24, -42, OLV);
         m.Box(-17, 8, -50, 17, 22, -49, OLV);
