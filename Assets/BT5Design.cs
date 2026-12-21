@@ -69,7 +69,7 @@ public static class BT5Design
         // тёмная сердцевина между гусеницами: днище на высоте 6-7
         for (int z = -50; z < 34; z++)
         {
-            m.Box(-17, 7, z, 17, 22, z + 1, T26Design.TRK);
+            m.Box(-17, 7, z, 17, 22, z + 1, T26Design.OLV_X);
             m.Box(11, 6, z, 17, 7, z + 1, T26Design.TRK);
             m.Box(-17, 6, z, -11, 7, z + 1, T26Design.TRK);
         }
@@ -107,22 +107,6 @@ public static class BT5Design
                 m.Box(xi, top - 2, z, xo, top - 1, z + 1, OLV_L);
                 m.Box(-xo, top - 2, z, -xi, top - 1, z + 1, OLV_L);
             }
-        }
-        for (int z = -50; z < 50; z++)
-        {
-            int t = z < 22 ? WingTop(z) : SlabTop(z);
-            m.Set(21, t - 1, z, OLV_L); m.Set(-22, t - 1, z, OLV_L);
-        }
-        for (int z = -50; z < 22; z++)             // полка-фендер: светлая кромка по наружному краю
-        {
-            m.Set(21, 22, z, OLV_L); m.Set(-22, 22, z, OLV_L);
-            m.Set(21, 23, z, OLV_L); m.Set(-22, 23, z, OLV_L);
-        }
-        for (int z = -48; z < 22; z += 6) { m.Set(21, 25, z, OLV_L); m.Set(-22, 25, z, OLV_L); }   // заклёпочный пояс
-        foreach (int zs in new[] { -41, -23, -5, 15 })   // вертикальные стыки листов на борту
-        {
-            int tz = WingTop(zs);
-            for (int y = 24; y < tz - 1; y++) { m.Set(21, y, zs, OLV_D); m.Set(-22, y, zs, OLV_D); }
         }
         // корма: центр заканчивается раньше бортов; задний лист закрывает сердцевину
         m.Box(-15, 14, -48, 15, 24, -42, OLV);
