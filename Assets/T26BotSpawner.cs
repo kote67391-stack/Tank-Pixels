@@ -36,10 +36,6 @@ public class T26BotSpawner : MonoBehaviour
     [Header("Внешний вид")]
     [Tooltip("Размер кубика. Поставь такой же, как у твоего танка")]
     public float voxelSize = 0.05f;
-    [Tooltip("Оттенок союзников (синеватый)")]
-    public Color allyTint = new Color(0.66f, 0.78f, 0.95f);
-    [Tooltip("Оттенок врагов (песочно-рыжий)")]
-    public Color enemyTint = new Color(0.90f, 0.72f, 0.50f);
 
     class Bot { public GameObject go; public int team; }
     readonly List<Bot> bots = new List<Bot>();
@@ -256,16 +252,6 @@ public class T26BotSpawner : MonoBehaviour
         bot.detectRange = Mathf.Max(bot.detectRange, arenaRadius * 1.6f);
 
         go.SetActive(true);    // здесь танк собирается из кубиков
-
-        // подкрашиваем по команде (все детали танка делят один материал)
-        Color tint = team == 0 ? allyTint : enemyTint;
-        var rend = go.GetComponentInChildren<MeshRenderer>();
-        if (rend != null && rend.sharedMaterial != null)
-        {
-            Material m = rend.sharedMaterial;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", tint);
-        }
 
         bots.Add(new Bot { go = go, team = team });
     }

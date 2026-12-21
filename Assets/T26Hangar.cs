@@ -345,7 +345,7 @@ public class T26Hangar : MonoBehaviour
         BoxB(new Vector3(8f, 1.0f, 26f), new Vector3(5f, 2f, 0.6f), brick);
         BoxB(new Vector3(11f, 1.6f, 24f), new Vector3(0.6f, 3.2f, 4f), brick);
 
-        // команды: 0 - зелёные, 1 - песочные
+        // команды: 0 и 1 (танки все одного цвета)
         Vector3[] homes = { new Vector3(-17f, 0f, -7f), new Vector3(-19f, 0f, 8f), new Vector3(17f, 0f, 6f), new Vector3(19f, 0f, -8f) };
         int[] teams = { 0, 0, 1, 1 };
         for (int i = 0; i < 4; i++)
@@ -355,7 +355,7 @@ public class T26Hangar : MonoBehaviour
             g.transform.position = Bo + homes[i];
             var tk = g.AddComponent<T26Tank>();
             tk.SetVariant(i == 1 ? 1 : (i == 2 ? 2 : 0));   // в битве на экране загрузки участвуют Т-26, БТ-2 и БТ-5
-            Paint(tk, teams[i]);
+            Paint(tk, Camo);
             var b = new BTank { t = tk, team = teams[i], home = homes[i], ph = i * 1.7f, nextShot = 1.2f + i * 0.9f };
             b.gunRest = tk.Gun != null ? tk.Gun.localPosition : Vector3.zero;
             b.turretYaw = teams[i] == 0 ? 90f : -90f;
