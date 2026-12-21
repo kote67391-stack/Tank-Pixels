@@ -93,12 +93,13 @@ public static class BT5Design
                 {
                     // борт-крыло: светлая стенка выше полки, полка-фендер, тёмная подрезанная часть под ней
                     m.Box(a, 22, z, b, top - 2, z + 1, OLV);
-                    if (sg > 0) m.Box(a, bot, z, b - 1, 22, z + 1, T26Design.OLV_X);
-                    else m.Box(a + 1, bot, z, b, 22, z + 1, T26Design.OLV_X);
+                    // нижняя часть борта вдвинута внутрь корпуса (x до 17), гусеницу не задевает
+                    if (sg > 0) m.Box(a, bot, z, 17, 22, z + 1, T26Design.OLV_X);
+                    else m.Box(-17, bot, z, b, 22, z + 1, T26Design.OLV_X);
                 }
                 else
                 {
-                    int a2 = sg > 0 ? 20 : -xo, b2 = sg > 0 ? xo : -20;
+                    int a2 = sg > 0 ? 14 : -17, b2 = sg > 0 ? 17 : -14;   // внутри корпуса, не задевает гусеницу
                     m.Box(a2, bot, z, b2, top - 2, z + 1, T26Design.OLV_X);
                 }
             }
