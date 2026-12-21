@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using T26Voxel;
 
-// БТ-5: корпус родственный БТ-2 (те же борта-крылья, клиновидный нос), но башня - большой цилиндрический "барабан"
-// с коробчатой маской и длинной пушкой, сплошные штампованные катки, жалюзи радиатора на корме.
-// Размеры сняты с фото музейного БТ-5 (вид сбоку): 1 воксель = 0.05 м. Оси: z вперёд, x вправо, y вверх.
+// БТ-5 (М-17, 1941): построен по чертежу в 4 проекциях и сверен наложением силуэтов (бок, сверху, спереди, сзади).
+// Корпус с борта-коробками, V-образный нос с фарами и брусом, яйцевидная башня с люлькой орудия, трубы и барабан на корме.
+// 1 воксель = 0.05 м. Оси: z вперёд, x вправо, y вверх.
 public static class BT5Design
 {
     public const float WheelX = 19.5f;
@@ -108,16 +108,28 @@ public static class BT5Design
             m.Set(21, t - 1, z, OLV_L); m.Set(-22, t - 1, z, OLV_L);
         }
         for (int z = -48; z < 22; z += 6) { m.Set(21, 25, z, OLV_L); m.Set(-22, 25, z, OLV_L); }   // заклёпочный пояс
-        // корма: центр заканчивается раньше бортов
+        // корма: центр заканчивается раньше бортов; задний лист закрывает сердцевину
         m.Box(-15, 14, -48, 15, 24, -42, OLV);
+        m.Box(-17, 8, -50, 17, 22, -49, OLV);
+        m.Box(-15, 22, -50, 15, 24, -48, OLV);
+        foreach (int sx in new[] { -6, 6 }) CylZ(m, sx, 26f, 1.4f, -43, -42, OLV_D);   // два круглых люка на задней стенке рубки
+        foreach (float sx in new[] { -17.5f, 17.5f }) m.CylY(sx, -49.5f, 1.8f, 24, 28, OLV_D);   // кормовые стойки (габариты)
+        m.Box(-18, 24, -51, -16, 26, -49, T26Design.RED);              // красный габаритный фонарь
 
         // рубка: бортовая коробка, клин спереди со скошенным лбом, нос
         for (int z = -42; z < 47; z++)
         {
             int hw = HwS(z), yt = NoseTop(z);
-            int lo = z <= 22 ? 24 : 7;
-            if (yt > lo) m.Box(-hw, lo, z, hw, yt, z + 1, OLV);
-            if (z > 22 && z <= 46) { m.Set(-hw, yt - 1, z, OLV_L); m.Set(hw - 1, yt - 1, z, OLV_L); }
+            if (z <= 22) m.Box(-hw, 24, z, hw, yt, z + 1, OLV);
+            else
+            {
+                for (int y = 7; y < yt; y++)                           // сечение носа - буква V (как на виде спереди)
+                {
+                    int h = Math.Max(3, R(hw - (yt - 1 - y) * 0.6));
+                    m.Box(-h, y, z, h, y + 1, z + 1, OLV);
+                }
+                if (z <= 46) { m.Set(-hw, yt - 1, z, OLV_L); m.Set(hw - 1, yt - 1, z, OLV_L); }
+            }
         }
         for (int z = -40; z < 22; z += 4) { m.Set(-15, 26, z, OLV_L); m.Set(14, 26, z, OLV_L); }
         m.Box(-15, 26, -42, -14, 27, 22, OLV_D); m.Box(14, 26, -42, 15, 27, 22, OLV_D);
@@ -127,7 +139,16 @@ public static class BT5Design
             int yt = NoseTop(z);
             for (int x = -6; x < 6; x++) m.Set(x, yt - 1, z, OLV_L);
         }
-        m.Box(-4, 13, 48, -2, 15, 50, T26Design.RUST); m.Box(2, 13, 48, 4, 15, 50, T26Design.RUST);   // буксирные крюки
+        for (int z = 32; z <= 33; z++)                                 // смотровой люк механика на уступе
+            for (int x = -5; x < 5; x++) m.Set(x, NoseTop(z) - 1, z, OLV_D);
+        m.Box(-2, NoseTop(33) - 1, 33, 2, NoseTop(33), 34, T26Design.BLK);   // смотровая щель
+        foreach (float fx in new[] { -9.3f, 9.3f })                    // фары
+        {
+            CylZ(m, fx, 20f, 1.6f, 42, 45, T26Design.LENS);
+            CylZ(m, fx, 20f, 2.1f, 41, 42, T26Design.STL);
+        }
+        m.CylX(11.5f, 45.5f, 0f, 1.4f, -16, 12, OLV_D);                // передний буксирный брус
+        m.Box(-4, 13, 46, -2, 15, 48, T26Design.RUST); m.Box(2, 13, 46, 4, 15, 48, T26Design.RUST);   // буксирные крюки
 
         // палуба за башней: низкая платформа с круглым люком, затем жалюзи радиатора
         m.Box(-12, DECK, -21, 12, DECK + 2, -10, OLV);
@@ -156,8 +177,11 @@ public static class BT5Design
             m.Box(sx, DECK + 2, -24, sx + 2, DECK + 4, -6, T26Design.STL);
             foreach (int pz in new[] { -24, -15, -6 }) m.Box(sx, DECK, pz, sx + 2, DECK + 2, pz + 1, T26Design.STL);
         }
-        // глушитель низко под кормой между гусеницами
-        m.CylX(11.5f, -47f, 0f, 2.8f, -13, 13, T26Design.RUST);
+        // барабан (глушитель) под кормой, не выходит за задний лист
+        m.CylX(10.5f, -47.5f, 0f, 3.4f, -13, 13, OLV_D);
+        m.CylX(10.5f, -47.5f, 0f, 4.6f, -15, -13, OLV);                // торцевые фланцы барабана
+        m.CylX(10.5f, -47.5f, 0f, 4.6f, 13, 15, OLV);
+        foreach (int sx in new[] { -9, 8 }) m.Box(sx, 14, -50, sx + 2, 17, -48, OLV_D);
 
         T26Design.Weather(m, 0);
         return m;
