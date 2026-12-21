@@ -938,7 +938,7 @@ public class T26Hangar : MonoBehaviour
             {
                 PlayerPrefs.SetInt("T26sel", pv);
                 PlayerPrefs.Save();
-                if (tank != null) { tank.SetVariant(pv); Paint(tank, Camo); }
+                if (tank != null) { tank.SetVariant(pv); SetLayer(tank.gameObject); Paint(tank, Camo); }   // новая модель должна попасть на слой ангара
             }
         }
         else if (sdone)

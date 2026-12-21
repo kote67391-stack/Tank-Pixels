@@ -765,6 +765,9 @@ public class T26Tank : MonoBehaviour
     {
         if (variant == v && modelRoot != null) return;
         variant = v;
+        // старую модель сразу отцепляем: Destroy срабатывает только в конце кадра,
+        // и без этого покраска камуфляжа попала бы на неё, а не на новую
+        if (Application.isPlaying && modelRoot != null) { modelRoot.gameObject.SetActive(false); modelRoot.SetParent(null, false); }
         Build();
     }
 
