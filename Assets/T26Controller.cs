@@ -94,6 +94,7 @@ public class T26Controller : MonoBehaviour
     T26Health hp;
     T26GunElevation elev;
     float nextShot;
+    float shake;   // тряска камеры после выстрела (1 сразу после него)
     bool zoomHeld;
     // снайперский прицел (ПКМ или Shift)
     bool scoped;
@@ -678,6 +679,7 @@ public class T26Controller : MonoBehaviour
         shell.velocity = dir * shellSpeed;
         shell.transform.rotation = Quaternion.LookRotation(dir);
         spread = Mathf.Min(maxSpread, spread + shotSpread);
+        shake = 1f;
     }
 
     void LateUpdate()
@@ -695,6 +697,11 @@ public class T26Controller : MonoBehaviour
             ScopeCamPose(out sp, out sr);
             cam.transform.position = sp;
             cam.transform.rotation = sr;
+        }
+        if (shake > 0f)
+        {
+            cam.transform.position += Random.insideUnitSphere * 0.12f * scale * shake * T26Settings.Shake;
+            shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 4f);
         }
         float fov = scoped ? T26Settings.SniperFov : normalFov;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, 1f - Mathf.Exp(-(scoped ? 4f : 7f) * Time.deltaTime));

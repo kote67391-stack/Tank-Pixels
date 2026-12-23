@@ -100,6 +100,7 @@ namespace T26Voxel
         // pos - точка попадания, normal - наружу от брони, reflectDir - куда ушёл бы снаряд; heavy - крупнее и больше (пробитие)
         public static void Chunks(Vector3 pos, Vector3 normal, Vector3 reflectDir, int count, bool heavy)
         {
+            if (!T26Settings.Chunks) return;
             for (int i = 0; i < count; i++)
             {
                 float r = Random.value;
@@ -147,6 +148,7 @@ namespace T26Voxel
         // кубик огня или дыма (в стиле вокселей)
         public static void Puff(Vector3 pos, Vector3 vel, float size, float life, Color color, bool grow)
         {
+            if (Random.value > T26Settings.Smoke) return;   // "Дым и искры" в настройках
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
@@ -539,7 +541,7 @@ namespace T26Voxel
             fireSnd.minDistance = 4f;
             fireSnd.maxDistance = 50f;
             fireSnd.dopplerLevel = 0f;
-            fireSnd.volume = 0.35f * T26Audio.Master;
+            fireSnd.volume = 0.35f * T26Audio.Master * T26Settings.BoomVolume;
             fireSnd.Play();
         }
 
@@ -595,7 +597,7 @@ namespace T26Voxel
             if (fireLight != null)
                 fireLight.intensity = (2.2f + Mathf.Sin(t * 23f) * 0.5f + Mathf.Sin(t * 41f) * 0.3f) * Mathf.Clamp01(fireRemain);
             if (fireSnd != null)
-                fireSnd.volume = 0.35f * T26Audio.Master * Mathf.Clamp01(fireRemain);
+                fireSnd.volume = 0.35f * T26Audio.Master * T26Settings.BoomVolume * Mathf.Clamp01(fireRemain);
             // остов догорел и остаётся стоять: гасим свет и звук
             if (permanent && fireRemain <= 0f && fireLight != null)
             {
@@ -833,7 +835,8 @@ namespace T26Voxel
                 // земля (смотрит вверх, не обломки): воронка и грязь; стена или остов: только вспышка
                 if (hit.normal.y > 0.7f && hit.collider.attachedRigidbody == null && hit.collider.GetComponentInParent<T26Wreck>() == null)
                 {
-                    T26Crater.Make(hit.point, hit.normal);
+                    if (T26Settings.Craters) T26Crater.Make(hit.point, hit.normal);
+                    else T26Crater.Spray(hit.point, hit.normal);
                     T26Fx.Boom(hit.point + hit.normal * 0.15f, 0.6f, new Color(1f, 0.65f, 0.2f));
                 }
                 else T26Fx.Boom(hit.point, 0.8f, new Color(0.7f, 0.65f, 0.55f));

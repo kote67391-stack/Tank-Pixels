@@ -59,9 +59,10 @@ namespace T26Voxel
         }
 
         // грязь во все стороны: комья, фонтан вверх и облако пыли
-        static void Spray(Vector3 point, Vector3 normal)
+        public static void Spray(Vector3 point, Vector3 normal)
         {
-            int clods = Random.Range(34, 46);
+            EnsureMats();
+            int clods = Mathf.RoundToInt(Random.Range(34, 46) * T26Settings.Dirt);
             for (int i = 0; i < clods; i++)
             {
                 Vector2 side = Random.insideUnitCircle;

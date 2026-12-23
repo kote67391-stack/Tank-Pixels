@@ -16,6 +16,17 @@ namespace T26Voxel
         static void I(string k, int v, bool _) { PlayerPrefs.SetInt("T26set_" + k, v); }
 
         public static float Volume { get { return F("vol", 1f); } }
+        public static float ShotVolume { get { return F("volShot", 1f); } }
+        public static float BoomVolume { get { return F("volBoom", 1f); } }
+        public static float HitVolume { get { return F("volHit", 1f); } }
+        public static float EngineVolume { get { return F("volEngine", 1f); } }
+        public static float UiVolume { get { return F("volUi", 1f); } }
+        public static bool Craters { get { return I("craters", 1) == 1; } }
+        public static float Dirt { get { return F("dirt", 1f); } }
+        public static bool Chunks { get { return I("chunks", 1) == 1; } }
+        public static float Smoke { get { return F("smoke", 1f); } }
+        public static float Shake { get { return F("shake", 0.5f); } }
+        public static bool ShowFps { get { return I("showFps", 0) == 1; } }
         public static float CamSens { get { return F("camSens", 1f); } }
         public static float SniperSens { get { return F("snSens", 1f); } }
         public static bool InvertY { get { return I("invY", 0) == 1; } }
@@ -33,13 +44,18 @@ namespace T26Voxel
         static GUIStyle head, label, value;
         static string drag;
         static int tab;
-        static readonly string[] Tabs = { "ЗВУК", "МЫШЬ", "АРКАДНЫЙ ПРИЦЕЛ", "СНАЙПЕРСКИЙ ПРИЦЕЛ", "ПРОЧЕЕ" };
+        static readonly string[] Tabs = { "ЗВУК", "МЫШЬ", "ПРИЦЕЛ", "ЭФФЕКТЫ", "ПРОЧЕЕ" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Open = false; drag = null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Apply() { AudioListener.volume = Volume; }
+        static void Apply()
+        {
+            AudioListener.volume = Volume;
+            if (PlayerPrefs.HasKey("T26set_fps")) ApplyFps();
+            Object.DontDestroyOnLoad(new GameObject("T26_Fps", typeof(T26FpsLabel)));
+        }
 
         // точка (координаты GUI: ноль сверху) над кнопкой или открытым окном
         public static bool Contains(Vector2 p) { return Open || button.Contains(p); }
@@ -104,10 +120,15 @@ namespace T26Voxel
                 if (Click(r)) { tab = i; drag = null; }
             }
 
-            float cw = Mathf.Min(w - m * 2f, h * 1.25f), x = (w - cw) * 0.5f, y = ty + th + h * 0.06f, rh = h * 0.07f;
+            float cw = Mathf.Min(w - m * 2f, h * 1.25f), x = (w - cw) * 0.5f, y = ty + th + h * 0.05f, rh = h * 0.07f;
             if (tab == 0)
             {
-                Slider(x, ref y, cw, rh, "vol", "Громкость", Volume, 0f, 1f, Mathf.RoundToInt(Volume * 100f) + "%");
+                Volumes(x, ref y, cw, rh, "vol", "Общая громкость");
+                Volumes(x, ref y, cw, rh, "volShot", "Выстрелы");
+                Volumes(x, ref y, cw, rh, "volBoom", "Взрывы и огонь");
+                Volumes(x, ref y, cw, rh, "volHit", "Попадания и рикошеты");
+                Volumes(x, ref y, cw, rh, "volEngine", "Двигатель и гусеницы");
+                Volumes(x, ref y, cw, rh, "volUi", "Сигналы и ремонт");
                 AudioListener.volume = Volume;
             }
             else if (tab == 1)
@@ -118,24 +139,39 @@ namespace T26Voxel
             }
             else if (tab == 2)
             {
+                Section(x, ref y, cw, rh, "АРКАДНЫЙ");
+                Preview(x + cw * 0.5f, y - rh * 0.5f, rh * 0.5f * ArcadeSize, ArcadeColor);
                 Slider(x, ref y, cw, rh, "arSize", "Размер плюсика", ArcadeSize, 0.5f, 2f, Mathf.RoundToInt(ArcadeSize * 100f) + "%");
                 if (Row(x, ref y, cw, rh, "Цвет", ColorNames[Mathf.Clamp(I("arCol", 0), 0, 3)])) I("arCol", (I("arCol", 0) + 1) % Colors.Length, true);
-                Preview(w * 0.5f, y + h * 0.12f, h * 0.06f * ArcadeSize, ArcadeColor);
-            }
-            else if (tab == 3)
-            {
+                y += rh * 0.3f;
+                Section(x, ref y, cw, rh, "СНАЙПЕРСКИЙ");
+                Preview(x + cw * 0.5f, y - rh * 0.5f, rh * 0.6f * SniperSize, SniperColor);
                 Slider(x, ref y, cw, rh, "snSize", "Размер плюсика", SniperSize, 0.5f, 2f, Mathf.RoundToInt(SniperSize * 100f) + "%");
                 if (Row(x, ref y, cw, rh, "Цвет", ColorNames[Mathf.Clamp(I("snCol", 0), 0, 3)])) I("snCol", (I("snCol", 0) + 1) % Colors.Length, true);
                 // меньше угол обзора = сильнее приближение, поэтому ползунок "вверх ногами"
                 Slider(x, ref y, cw, rh, "snFov", "Приближение", SniperFov, 35f, 8f, "x" + (60f / SniperFov).ToString("0.0"));
-                Preview(w * 0.5f, y + h * 0.12f, h * 0.07f * SniperSize, SniperColor);
+            }
+            else if (tab == 3)
+            {
+                if (Row(x, ref y, cw, rh, "Воронки от снарядов", Craters ? "вкл" : "выкл")) I("craters", Craters ? 0 : 1, true);
+                Slider(x, ref y, cw, rh, "dirt", "Разлёт грязи", Dirt, 0f, 1f, Mathf.RoundToInt(Dirt * 100f) + "%");
+                if (Row(x, ref y, cw, rh, "Осколки брони", Chunks ? "вкл" : "выкл")) I("chunks", Chunks ? 0 : 1, true);
+                Slider(x, ref y, cw, rh, "smoke", "Дым и искры", Smoke, 0f, 1f, Mathf.RoundToInt(Smoke * 100f) + "%");
+                Slider(x, ref y, cw, rh, "shake", "Тряска камеры при выстреле", Shake, 0f, 1f, Mathf.RoundToInt(Shake * 100f) + "%");
+                if (Row(x, ref y, cw, rh, "Красный контур врага", Outline ? "вкл" : "выкл")) I("outline", Outline ? 0 : 1, true);
             }
             else
             {
-                if (Row(x, ref y, cw, rh, "Красный контур врага", Outline ? "вкл" : "выкл")) I("outline", Outline ? 0 : 1, true);
                 if (Row(x, ref y, cw, rh, "Полный экран", Screen.fullScreen ? "да" : "нет"))
                     Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
-                if (Row(x, ref y, cw, rh, "Сбросить настройки", ">>")) ResetAll();
+                int fps = I("fps", 0);
+                if (Row(x, ref y, cw, rh, "Ограничение FPS", fps == 0 ? "по монитору" : fps.ToString()))
+                {
+                    I("fps", fps == 0 ? 60 : (fps == 60 ? 120 : (fps == 120 ? 144 : 0)), true);
+                    ApplyFps();
+                }
+                if (Row(x, ref y, cw, rh, "Показывать FPS", ShowFps ? "да" : "нет")) I("showFps", ShowFps ? 0 : 1, true);
+                if (Row(x, ref y, cw, rh, "Сбросить настройки", ">>")) { ResetAll(); AudioListener.volume = Volume; ApplyFps(); }
             }
 
             if (ev.type == EventType.MouseUp) { drag = null; PlayerPrefs.Save(); }
@@ -154,9 +190,29 @@ namespace T26Voxel
             Box(new Rect(cx - t * 0.5f, cy - size * 0.5f, t, size), c);
         }
 
+        static void Volumes(float x, ref float y, float w, float rh, string key, string name)
+        {
+            float v = F(key, 1f);
+            Slider(x, ref y, w, rh, key, name, v, 0f, 1f, Mathf.RoundToInt(v * 100f) + "%");
+        }
+
+        static void Section(float x, ref float y, float w, float rh, string t)
+        {
+            var st = new GUIStyle(head) { alignment = TextAnchor.MiddleLeft };
+            Text(new Rect(x, y, w, rh), t, st, new Color(1f, 0.62f, 0.15f));
+            y += rh;
+        }
+
+        public static void ApplyFps()
+        {
+            int fps = I("fps", 0);
+            QualitySettings.vSyncCount = fps == 0 ? 1 : 0;
+            Application.targetFrameRate = fps == 0 ? -1 : fps;
+        }
+
         static void ResetAll()
         {
-            foreach (var k in new[] { "vol", "camSens", "snSens", "invY", "arSize", "snSize", "snFov", "arCol", "snCol", "outline" })
+            foreach (var k in new[] { "vol", "camSens", "snSens", "invY", "arSize", "snSize", "snFov", "arCol", "snCol", "outline", "volShot", "volBoom", "volHit", "volEngine", "volUi", "craters", "dirt", "chunks", "smoke", "shake", "fps", "showFps" })
                 PlayerPrefs.DeleteKey("T26set_" + k);
             PlayerPrefs.Save();
         }
@@ -212,6 +268,24 @@ namespace T26Voxel
             st.normal.textColor = c;
             st.hover.textColor = c;
             GUI.Label(r, t, st);
+        }
+    }
+
+    // счётчик кадров внизу справа (включается в настройках)
+    public class T26FpsLabel : MonoBehaviour
+    {
+        float fps = 60f;
+        GUIStyle st;
+
+        void Update() { if (Time.unscaledDeltaTime > 0f) fps = Mathf.Lerp(fps, 1f / Time.unscaledDeltaTime, 0.05f); }
+
+        void OnGUI()
+        {
+            if (!T26Settings.ShowFps || T26Settings.Open) return;
+            if (st == null) st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            GUI.depth = -1100;
+            st.normal.textColor = Color.white;
+            GUI.Label(new Rect(Screen.width - 130f, Screen.height - 24f, 120f, 22f), "FPS " + Mathf.RoundToInt(fps), st);
         }
     }
 }

@@ -225,16 +225,16 @@ namespace T26Voxel
             Object.Destroy(go, c.length / Mathf.Max(0.1f, pitch) + 0.1f);
         }
 
-        public static void Shot(Vector3 p) { Ensure(); PlayAt(shot, p, 1f, Random.Range(0.92f, 1.08f), 10f, 120f); }
-        public static void Explosion(Vector3 p, bool big) { Ensure(); PlayAt(big ? boomBig : boomSmall, p, 1f, Random.Range(0.9f, 1.1f), 14f, 150f); }
-        public static void Impact(Vector3 p) { Ensure(); PlayAt(impact, p, 0.8f, Random.Range(0.85f, 1.15f), 6f, 80f); }
-        public static void Clang(Vector3 p) { Ensure(); PlayAt(clang, p, 0.9f, Random.Range(0.85f, 1.2f), 6f, 90f); }
-        public static void Ricochet(Vector3 p) { Ensure(); PlayAt(ricochet, p, 0.9f, Random.Range(0.9f, 1.15f), 6f, 90f); }
-        public static void Tick(Vector3 p) { Ensure(); PlayAt(tick, p, 0.5f, Random.Range(0.9f, 1.15f), 3f, 30f); }
-        public static void RepairDone(Vector3 p) { Ensure(); PlayAt(done, p, 0.6f, 1f, 5f, 40f); }
-        public static void Warn() { Ensure(); Play2D(warn, 0.6f, 1f); }
-        public static void BrokenAlert() { Ensure(); Play2D(broken, 0.7f, 1f); }
-        public static void Click() { Ensure(); Play2D(click, 0.7f, 1f); }
+        public static void Shot(Vector3 p) { Ensure(); PlayAt(shot, p, T26Settings.ShotVolume, Random.Range(0.92f, 1.08f), 10f, 120f); }
+        public static void Explosion(Vector3 p, bool big) { Ensure(); PlayAt(big ? boomBig : boomSmall, p, T26Settings.BoomVolume, Random.Range(0.9f, 1.1f), 14f, 150f); }
+        public static void Impact(Vector3 p) { Ensure(); PlayAt(impact, p, 0.8f * T26Settings.HitVolume, Random.Range(0.85f, 1.15f), 6f, 80f); }
+        public static void Clang(Vector3 p) { Ensure(); PlayAt(clang, p, 0.9f * T26Settings.HitVolume, Random.Range(0.85f, 1.2f), 6f, 90f); }
+        public static void Ricochet(Vector3 p) { Ensure(); PlayAt(ricochet, p, 0.9f * T26Settings.HitVolume, Random.Range(0.9f, 1.15f), 6f, 90f); }
+        public static void Tick(Vector3 p) { Ensure(); PlayAt(tick, p, 0.5f * T26Settings.UiVolume, Random.Range(0.9f, 1.15f), 3f, 30f); }
+        public static void RepairDone(Vector3 p) { Ensure(); PlayAt(done, p, 0.6f * T26Settings.UiVolume, 1f, 5f, 40f); }
+        public static void Warn() { Ensure(); Play2D(warn, 0.6f * T26Settings.UiVolume, 1f); }
+        public static void BrokenAlert() { Ensure(); Play2D(broken, 0.7f * T26Settings.UiVolume, 1f); }
+        public static void Click() { Ensure(); Play2D(click, 0.7f * T26Settings.UiVolume, 1f); }
     }
 
     // ------------------------------------------------------------------ двигатель и гусеницы
@@ -293,9 +293,9 @@ namespace T26Voxel
             // повреждённый двигатель "плавает" по тону, сломанный молчит
             float wobble = es == T26ModState.Damaged ? 1f + 0.12f * Mathf.Sin(Time.time * 17f) : 1f;
             eng.pitch = (0.75f + 0.65f * load) * wobble;
-            eng.volume = (dead || es == T26ModState.Broken) ? 0f : (0.18f + 0.30f * load) * T26Audio.Master;
+            eng.volume = (dead || es == T26ModState.Broken) ? 0f : (0.18f + 0.30f * load) * T26Audio.Master * T26Settings.EngineVolume;
             trk.pitch = 0.7f + 0.9f * load;
-            trk.volume = dead ? 0f : load * 0.45f * T26Audio.Master;
+            trk.volume = dead ? 0f : load * 0.45f * T26Audio.Master * T26Settings.EngineVolume;
         }
     }
 }
