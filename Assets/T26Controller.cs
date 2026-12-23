@@ -2,7 +2,9 @@
 // Вешается на ТОТ ЖЕ объект, где уже висит T26Tank.
 //
 //  W/S      - вперёд/назад,  A/D - поворот корпуса
-//  Мышь     - прицел (кружок с плюсиком) ездит за курсором, башня наводится в эту точку
+//  Мышь     - плюсик ездит за курсором, башня наводится в эту точку
+//  Кружок   - разброс орудия, стоит там, куда сейчас смотрит ствол. Растёт при езде, повороте башни
+//             и после выстрела, сужается, когда стоишь спокойно. Чем меньше кружок, тем точнее выстрел
 //  ЛКМ      - выстрел,  ПКМ (держать) - приближение
 //  Камера сама едет за башней (подвёл прицел к краю экрана - всё поворачивается)
 //  Колёсико (зажать и двигать мышь) или Q/E - покрутить камеру вокруг танка на 360°
@@ -66,6 +68,23 @@ public class T26Controller : MonoBehaviour
     public bool showCrosshair = true;
     public float crosshairSize = 56f;
     public Color crosshairColor = Color.white;
+
+    [Header("Разброс орудия (градусы от центра кружка)")]
+    [Tooltip("Разброс полностью сведённого орудия")]
+    public float minSpread = 0.4f;
+    public float maxSpread = 5f;
+    [Tooltip("Прибавка на полном ходу")]
+    public float moveSpread = 3f;
+    [Tooltip("Прибавка при вращении башни на полной скорости")]
+    public float turretSpread = 1.5f;
+    [Tooltip("Прибавка сразу после выстрела")]
+    public float shotSpread = 2.5f;
+    [Tooltip("Как быстро сводится прицел (больше = быстрее)")]
+    public float aimSpeed = 1.4f;
+
+    float spread = 3f, lastTurretYaw;
+    Vector2 markPos;       // где на экране кружок разброса (координаты GUI)
+    float markRadius;      // его радиус в пикселях
 
     T26Tank tank;
     Camera cam;
@@ -157,15 +176,13 @@ public class T26Controller : MonoBehaviour
     }
 
     // ------------------------------------------------------------ прицел
-    // кружок с маленьким плюсиком в центре (белый, с мягкой тёмной обводкой)
+    // маленький плюсик в точке наведения (белый, с мягкой тёмной обводкой); кружок разброса рисует DrawSpreadRing
     static Texture2D MakeCrosshair(int size)
     {
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
         tex.filterMode = FilterMode.Bilinear;
         tex.wrapMode = TextureWrapMode.Clamp;
         float c = (size - 1) * 0.5f;
-        float R = size * 0.36f;          // радиус кружка
-        float ringHalf = size * 0.028f;  // половина толщины кружка
         float arm = size * 0.10f;        // половина длины палочки плюсика
         float th = size * 0.022f;        // половина толщины плюсика
         var px = new Color[size * size];
@@ -173,10 +190,7 @@ public class T26Controller : MonoBehaviour
             for (int x = 0; x < size; x++)
             {
                 float dx = x - c, dy = y - c;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-                float ring = Mathf.Abs(d - R) - ringHalf;
-                float plus = Mathf.Min(BoxSdf(dx, dy, arm, th), BoxSdf(dx, dy, th, arm));
-                float shape = Mathf.Min(ring, plus);
+                float shape = Mathf.Min(BoxSdf(dx, dy, arm, th), BoxSdf(dx, dy, th, arm));
                 float fill = Mathf.Clamp01(0.5f - shape);
                 float outline = Mathf.Clamp01(0.5f - (shape - 1.5f));
                 float a = Mathf.Max(fill, outline * 0.6f);
@@ -223,6 +237,57 @@ public class T26Controller : MonoBehaviour
         float s = crosshairSize;
         GUI.color = CurCrosshairColor;
         GUI.DrawTexture(new Rect(inMouse.x - s * 0.5f, Screen.height - inMouse.y - s * 0.5f, s, s), crosshairTex);
+        DrawSpreadRing(1f);
+    }
+
+    // ------------------------------------------------------------ разброс орудия
+    void UpdateSpread(float dt)
+    {
+        if (dt <= 0f) return;
+        float yaw = tank.Turret.eulerAngles.y;
+        float turret = Mathf.Clamp01(Mathf.Abs(Mathf.DeltaAngle(lastTurretYaw, yaw)) / dt / Mathf.Max(1f, turretTraverseSpeed));
+        lastTurretYaw = yaw;
+        float move = Mathf.Clamp01((Mathf.Abs(trackL) + Mathf.Abs(trackR)) * 0.5f / Mathf.Max(0.1f, moveSpeed));
+        float target = Mathf.Min(maxSpread, minSpread + moveSpread * move + turretSpread * turret);
+        float speed = target > spread ? 6f : aimSpeed;   // расходится быстро, сводится плавно
+        spread = Mathf.Lerp(spread, target, 1f - Mathf.Exp(-speed * dt));
+    }
+
+    // кружок ставим туда, куда смотрит ствол; радиус - настоящий разброс на этой дальности
+    void UpdateGunMarker()
+    {
+        Transform mz = tank.Muzzle;
+        if (cam == null || mz == null) return;
+        RaycastHit hit;
+        Vector3 point = RayHitNotMine(new Ray(mz.position, mz.forward), out hit) ? hit.point : mz.position + mz.forward * 100f;
+        Vector3 c = cam.WorldToScreenPoint(point);
+        if (c.z <= 0f) { markRadius = 0f; return; }
+        float worldR = Vector3.Distance(mz.position, point) * Mathf.Tan(spread * Mathf.Deg2Rad);
+        Vector3 e = cam.WorldToScreenPoint(point + cam.transform.right * worldR);
+        markPos = new Vector2(c.x, Screen.height - c.y);
+        markRadius = Mathf.Clamp(Mathf.Abs(e.x - c.x), 9f, Screen.height * 0.4f);
+    }
+
+    void DrawSpreadRing(float alpha)
+    {
+        if (markRadius <= 0f) return;
+        const int N = 48;
+        float len = 2f * Mathf.PI * markRadius / N + 1f;
+        Color c = CurCrosshairColor;
+        Matrix4x4 old = GUI.matrix;
+        for (int pass = 0; pass < 2; pass++)   // сначала тёмная обводка, потом белая линия
+        {
+            float th = pass == 0 ? 4f : 2f;
+            GUI.color = pass == 0 ? new Color(0f, 0f, 0f, 0.55f * alpha) : new Color(c.r, c.g, c.b, alpha);
+            for (int i = 0; i < N; i++)
+            {
+                GUI.matrix = old;
+                GUIUtility.RotateAroundPivot(i * 360f / N, markPos);
+                GUI.DrawTexture(new Rect(markPos.x - len * 0.5f, markPos.y - markRadius - th * 0.5f, len, th), Texture2D.whiteTexture);
+            }
+        }
+        GUI.matrix = old;
+        GUI.color = Color.white;
     }
 
     // ------------------------------------------------------------ ввод
@@ -320,6 +385,7 @@ public class T26Controller : MonoBehaviour
             camPitch = 15f;
             trackL = trackR = 0f;
             nextShot = Time.time + 1f;
+            spread = minSpread + 2f;
         }
 
         // режим ремонта: R открывает/закрывает, Esc закрывает
@@ -423,6 +489,8 @@ public class T26Controller : MonoBehaviour
             elev.AimAtPoint(point);
         }
         SetHover(seen);
+
+        UpdateSpread(dt);
 
         // выстрел (клик по панели модулей не стреляет, а выбирает модуль)
         if (captured && !justCaptured && !overPanel && inFire && Time.time >= nextShot && !hp.gunBroken)
@@ -574,6 +642,7 @@ public class T26Controller : MonoBehaviour
             GUI.color = new Color(cc.r, cc.g, cc.b, scopeFade);
             GUI.DrawTexture(new Rect(cx - cs * 0.5f, cy - cs * 0.5f, cs, cs), crosshairTex);
         }
+        DrawSpreadRing(scopeFade);
 
         // дистанция
         var st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
@@ -588,7 +657,13 @@ public class T26Controller : MonoBehaviour
 
     void Shoot()
     {
-        T26Shell.Fire(tank, gameObject, shellSpeed, shellDamage, 0f, shellPrefab, shellPenetration);
+        T26Shell shell = T26Shell.Fire(tank, gameObject, shellSpeed, shellDamage, 0f, shellPrefab, shellPenetration);
+        // снаряд летит в случайную точку внутри кружка разброса
+        Vector2 off = Random.insideUnitCircle * spread;
+        Vector3 dir = Quaternion.LookRotation(shell.velocity) * (Quaternion.Euler(-off.y, off.x, 0f) * Vector3.forward);
+        shell.velocity = dir * shellSpeed;
+        shell.transform.rotation = Quaternion.LookRotation(dir);
+        spread = Mathf.Min(maxSpread, spread + shotSpread);
     }
 
     void LateUpdate()
@@ -609,5 +684,6 @@ public class T26Controller : MonoBehaviour
         }
         float fov = scoped ? sniperFov : normalFov;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, 1f - Mathf.Exp(-(scoped ? 4f : 7f) * Time.deltaTime));
+        if (tank.Turret != null && (hp == null || !hp.Spectating)) UpdateGunMarker();
     }
 }
