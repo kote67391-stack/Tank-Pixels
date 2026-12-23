@@ -777,7 +777,12 @@ public class T26Hangar : MonoBehaviour
             {
                 if (ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Escape && treeOpen) { treeOpen = false; ev.Use(); }
 
-                if (treeOpen)
+                if (T26Settings.Open)   // настройки на весь экран: остальное меню не рисуем
+                {
+                    hit = new Rect[] { new Rect(0, 0, w, h) };
+                    T26Settings.Draw();
+                }
+                else if (treeOpen)
                 {
                     hit = new Rect[] { new Rect(0, 0, w, h) };
                     DrawTree(w, h, m, orange, ev);
@@ -795,7 +800,7 @@ public class T26Hangar : MonoBehaviour
                     float pw = w * 0.26f, ih = h * 0.11f;
                     Rect mp = new Rect(mb.xMax - pw, mb.yMax + 10f, pw, ih * 2f + 18f);
                     T26Settings.Draw();   // кнопка НАСТРОЙКИ слева вверху
-                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, T26Settings.Open ? T26Settings.PanelRect : mb };
+                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, mb };
                     if (ev.type == EventType.Repaint)
                     {
                         bool over = go.Contains(ev.mousePosition);

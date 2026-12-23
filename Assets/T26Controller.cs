@@ -231,10 +231,11 @@ public class T26Controller : MonoBehaviour
     void OnGUI()
     {
         if (T26Hangar.Active || T26BotSpawner.MatchOver) return;
+        // курсор отпущен (Esc) - доступны настройки (окно на весь экран поверх всего)
+        if (!captured) { GUI.depth = -200; T26Settings.Draw(); if (T26Settings.Open) return; }
         if (hp != null && hp.Spectating) { DrawSpectatorLabel(); return; }
         if (scoped) { DrawScope(); return; }
         scopeFade = 0f;
-        if (!captured) { GUI.depth = -200; T26Settings.Draw(); }   // курсор отпущен (Esc) - доступны настройки
         if (!showCrosshair || !captured || crosshairTex == null) return;
         if (hp != null && hp.repairMode && hp.PanelHit(inMouse) >= 0) return;   // над панелью вместо прицела обычный курсор
         if (Event.current.type != EventType.Repaint) return;
@@ -274,7 +275,7 @@ public class T26Controller : MonoBehaviour
 
     void DrawSpreadRing(float alpha)
     {
-        if (markRadius <= 0f || !T26Settings.Ring) return;
+        if (markRadius <= 0f) return;
         const int N = 48;
         float len = 2f * Mathf.PI * markRadius / N + 1f;
         Color c = CurCrosshairColor;
@@ -524,7 +525,7 @@ public class T26Controller : MonoBehaviour
 
         bool justCaptured = false;
         if (inEsc && captured) SetCaptured(false);
-        else if (inClick && !captured) { SetCaptured(true); justCaptured = true; }
+        else if (inClick && !captured && !T26Settings.Contains(new Vector2(inMouse.x, Screen.height - inMouse.y))) { SetCaptured(true); justCaptured = true; }
         Cursor.visible = !captured;
 
         // цели: сначала свой остов, потом живые боты

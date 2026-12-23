@@ -1,6 +1,6 @@
 // ============================================================================
 //  T26Settings.cs - настройки игры и окно настроек (кнопка слева вверху).
-//  Видна в ангаре, а в бою - когда отпущен курсор (Esc). Всё запоминается.
+//  Окно на весь экран с вкладками. Кнопка видна в ангаре, а в бою - когда отпущен курсор (Esc).
 // ============================================================================
 using UnityEngine;
 
@@ -24,7 +24,6 @@ namespace T26Voxel
         public static float SniperFov { get { return F("snFov", 18f); } }
         public static Color ArcadeColor { get { return Colors[Mathf.Clamp(I("arCol", 0), 0, Colors.Length - 1)]; } }
         public static Color SniperColor { get { return Colors[Mathf.Clamp(I("snCol", 0), 0, Colors.Length - 1)]; } }
-        public static bool Ring { get { return I("ring", 1) == 1; } }
         public static bool Outline { get { return I("outline", 1) == 1; } }
 
         static readonly Color[] Colors = { Color.white, new Color(0.35f, 1f, 0.4f), new Color(1f, 0.9f, 0.25f), new Color(0.35f, 0.9f, 1f) };
@@ -33,6 +32,8 @@ namespace T26Voxel
         static Rect button, panel;
         static GUIStyle head, label, value;
         static string drag;
+        static int tab;
+        static readonly string[] Tabs = { "ЗВУК", "МЫШЬ", "АРКАДНЫЙ ПРИЦЕЛ", "СНАЙПЕРСКИЙ ПРИЦЕЛ", "ПРОЧЕЕ" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Open = false; drag = null; }
@@ -41,9 +42,8 @@ namespace T26Voxel
         static void Apply() { AudioListener.volume = Volume; }
 
         // точка (координаты GUI: ноль сверху) над кнопкой или открытым окном
-        public static bool Contains(Vector2 p) { return button.Contains(p) || (Open && panel.Contains(p)); }
+        public static bool Contains(Vector2 p) { return Open || button.Contains(p); }
         public static Rect ButtonRect { get { return button; } }
-        public static Rect PanelRect { get { return panel; } }
 
         public static void Close()
         {
@@ -52,77 +52,113 @@ namespace T26Voxel
             PlayerPrefs.Save();
         }
 
-        // рисует кнопку и окно, сам обрабатывает мышь
-        public static void Draw()
+        static void Styles(float h)
         {
-            Event ev = Event.current;
-            float h = Screen.height, m = h * 0.035f;
             if (head == null)
             {
-                head = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+                head = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
                 value = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             }
             head.fontSize = Mathf.RoundToInt(h * 0.022f);
-            label.fontSize = Mathf.RoundToInt(h * 0.019f);
-            value.fontSize = Mathf.RoundToInt(h * 0.019f);
+            label.fontSize = Mathf.RoundToInt(h * 0.026f);
+            value.fontSize = Mathf.RoundToInt(h * 0.026f);
+        }
 
+        // рисует кнопку, а если настройки открыты - окно на весь экран; сам обрабатывает мышь
+        public static void Draw()
+        {
+            Event ev = Event.current;
+            float w = Screen.width, h = Screen.height, m = h * 0.035f;
+            Styles(h);
             button = new Rect(m, m, h * 0.22f, h * 0.06f);
-            float rh = h * 0.037f;
-            panel = new Rect(m, button.yMax + 8f, h * 0.68f, rh * 18f + 20f);
 
-            Box(button, button.Contains(ev.mousePosition) || Open ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.92f));
-            var bs = new GUIStyle(head) { alignment = TextAnchor.MiddleCenter };
-            Text(button, "НАСТРОЙКИ", bs, Color.white);
-            if (Click(button)) { if (Open) Close(); else Open = true; }
-            if (!Open) return;
+            if (!Open)
+            {
+                Box(button, button.Contains(ev.mousePosition) ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.92f));
+                Text(button, "НАСТРОЙКИ", head, Color.white);
+                if (Click(button)) Open = true;
+                return;
+            }
 
-            Box(panel, new Color(0.06f, 0.07f, 0.08f, 0.95f));
-            float x = panel.x + 14f, w = panel.width - 28f, y = panel.y + 10f;
+            Color orange = new Color(1f, 0.62f, 0.15f);
+            Box(new Rect(0, 0, w, h), new Color(0.05f, 0.06f, 0.07f, 0.98f));
+            var title = new GUIStyle(head) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.05f) };
+            Text(new Rect(m, m, w * 0.5f, h * 0.08f), "НАСТРОЙКИ", title, Color.white);
 
-            Title(x, ref y, w, rh, "ЗВУК");
-            Slider(x, ref y, w, rh, "vol", "Громкость", Volume, 0f, 1f, Mathf.RoundToInt(Volume * 100f) + "%");
-            AudioListener.volume = Volume;
+            Rect back = new Rect(w - h * 0.22f - m, m, h * 0.22f, h * 0.065f);
+            Box(back, back.Contains(ev.mousePosition) ? new Color(1f, 0.72f, 0.25f) : orange);
+            Text(back, "НАЗАД", head, new Color(0.1f, 0.06f, 0f));
+            if (Click(back)) { Close(); return; }
 
-            Title(x, ref y, w, rh, "МЫШЬ");
-            Slider(x, ref y, w, rh, "camSens", "Вращение камеры (аркадный)", CamSens, 0.2f, 3f, CamSens.ToString("0.00"));
-            Slider(x, ref y, w, rh, "snSens", "Чувствительность в снайперском", SniperSens, 0.2f, 3f, SniperSens.ToString("0.00"));
-            if (Row(x, ref y, w, rh, "Инвертировать мышь по вертикали", InvertY ? "да" : "нет")) I("invY", InvertY ? 0 : 1, true);
+            // вкладки
+            float tw = (w - m * 2f) / Tabs.Length, ty = m + h * 0.11f, th = h * 0.065f;
+            var ts = new GUIStyle(head) { fontSize = Mathf.RoundToInt(Mathf.Min(h * 0.022f, tw * 0.075f)) };
+            for (int i = 0; i < Tabs.Length; i++)
+            {
+                Rect r = new Rect(m + i * tw, ty, tw - 4f, th);
+                bool sel = i == tab;
+                Box(r, sel || r.Contains(ev.mousePosition) ? new Color(0.22f, 0.23f, 0.26f) : new Color(0.12f, 0.13f, 0.15f));
+                if (sel) Box(new Rect(r.x, r.yMax - 4f, r.width, 4f), orange);
+                Text(r, Tabs[i], ts, sel ? orange : Color.white);
+                if (Click(r)) { tab = i; drag = null; }
+            }
 
-            Title(x, ref y, w, rh, "АРКАДНЫЙ ПРИЦЕЛ");
-            Slider(x, ref y, w, rh, "arSize", "Размер плюсика", ArcadeSize, 0.5f, 2f, Mathf.RoundToInt(ArcadeSize * 100f) + "%");
-            if (Row(x, ref y, w, rh, "Цвет", ColorNames[Mathf.Clamp(I("arCol", 0), 0, 3)])) I("arCol", (I("arCol", 0) + 1) % Colors.Length, true);
-
-            Title(x, ref y, w, rh, "СНАЙПЕРСКИЙ ПРИЦЕЛ");
-            Slider(x, ref y, w, rh, "snSize", "Размер плюсика", SniperSize, 0.5f, 2f, Mathf.RoundToInt(SniperSize * 100f) + "%");
-            if (Row(x, ref y, w, rh, "Цвет", ColorNames[Mathf.Clamp(I("snCol", 0), 0, 3)])) I("snCol", (I("snCol", 0) + 1) % Colors.Length, true);
-            // меньше угол обзора = сильнее приближение, поэтому ползунок "вверх ногами"
-            Slider(x, ref y, w, rh, "snFov", "Приближение", SniperFov, 35f, 8f, "x" + (60f / SniperFov).ToString("0.0"));
-
-            Title(x, ref y, w, rh, "ПРОЧЕЕ");
-            if (Row(x, ref y, w, rh, "Кружок разброса", Ring ? "вкл" : "выкл")) I("ring", Ring ? 0 : 1, true);
-            if (Row(x, ref y, w, rh, "Красный контур врага", Outline ? "вкл" : "выкл")) I("outline", Outline ? 0 : 1, true);
-            if (Row(x, ref y, w, rh, "Полный экран", Screen.fullScreen ? "да" : "нет"))
-                Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
-            if (Row(x, ref y, w, rh, "Сбросить настройки", ">>")) ResetAll();
+            float cw = Mathf.Min(w - m * 2f, h * 1.25f), x = (w - cw) * 0.5f, y = ty + th + h * 0.06f, rh = h * 0.07f;
+            if (tab == 0)
+            {
+                Slider(x, ref y, cw, rh, "vol", "Громкость", Volume, 0f, 1f, Mathf.RoundToInt(Volume * 100f) + "%");
+                AudioListener.volume = Volume;
+            }
+            else if (tab == 1)
+            {
+                Slider(x, ref y, cw, rh, "camSens", "Вращение камеры (аркадный)", CamSens, 0.2f, 3f, CamSens.ToString("0.00"));
+                Slider(x, ref y, cw, rh, "snSens", "Чувствительность в снайперском", SniperSens, 0.2f, 3f, SniperSens.ToString("0.00"));
+                if (Row(x, ref y, cw, rh, "Инвертировать по вертикали", InvertY ? "да" : "нет")) I("invY", InvertY ? 0 : 1, true);
+            }
+            else if (tab == 2)
+            {
+                Slider(x, ref y, cw, rh, "arSize", "Размер плюсика", ArcadeSize, 0.5f, 2f, Mathf.RoundToInt(ArcadeSize * 100f) + "%");
+                if (Row(x, ref y, cw, rh, "Цвет", ColorNames[Mathf.Clamp(I("arCol", 0), 0, 3)])) I("arCol", (I("arCol", 0) + 1) % Colors.Length, true);
+                Preview(w * 0.5f, y + h * 0.12f, h * 0.06f * ArcadeSize, ArcadeColor);
+            }
+            else if (tab == 3)
+            {
+                Slider(x, ref y, cw, rh, "snSize", "Размер плюсика", SniperSize, 0.5f, 2f, Mathf.RoundToInt(SniperSize * 100f) + "%");
+                if (Row(x, ref y, cw, rh, "Цвет", ColorNames[Mathf.Clamp(I("snCol", 0), 0, 3)])) I("snCol", (I("snCol", 0) + 1) % Colors.Length, true);
+                // меньше угол обзора = сильнее приближение, поэтому ползунок "вверх ногами"
+                Slider(x, ref y, cw, rh, "snFov", "Приближение", SniperFov, 35f, 8f, "x" + (60f / SniperFov).ToString("0.0"));
+                Preview(w * 0.5f, y + h * 0.12f, h * 0.07f * SniperSize, SniperColor);
+            }
+            else
+            {
+                if (Row(x, ref y, cw, rh, "Красный контур врага", Outline ? "вкл" : "выкл")) I("outline", Outline ? 0 : 1, true);
+                if (Row(x, ref y, cw, rh, "Полный экран", Screen.fullScreen ? "да" : "нет"))
+                    Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+                if (Row(x, ref y, cw, rh, "Сбросить настройки", ">>")) ResetAll();
+            }
 
             if (ev.type == EventType.MouseUp) { drag = null; PlayerPrefs.Save(); }
             if (ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Escape) { Close(); ev.Use(); }
-            // клики по окну не проходят дальше
-            if (ev.type == EventType.MouseDown && panel.Contains(ev.mousePosition)) ev.Use();
+            // клики не проходят дальше, под окно
+            if (ev.type == EventType.MouseDown) ev.Use();
+        }
+
+        // образец плюсика выбранного цвета и размера
+        static void Preview(float cx, float cy, float size, Color c)
+        {
+            float t = Mathf.Max(2f, size * 0.12f);
+            Box(new Rect(cx - size * 0.5f - 2f, cy - t * 0.5f - 2f, size + 4f, t + 4f), new Color(0f, 0f, 0f, 0.6f));
+            Box(new Rect(cx - t * 0.5f - 2f, cy - size * 0.5f - 2f, t + 4f, size + 4f), new Color(0f, 0f, 0f, 0.6f));
+            Box(new Rect(cx - size * 0.5f, cy - t * 0.5f, size, t), c);
+            Box(new Rect(cx - t * 0.5f, cy - size * 0.5f, t, size), c);
         }
 
         static void ResetAll()
         {
-            foreach (var k in new[] { "vol", "camSens", "snSens", "invY", "arSize", "snSize", "snFov", "arCol", "snCol", "ring", "outline" })
+            foreach (var k in new[] { "vol", "camSens", "snSens", "invY", "arSize", "snSize", "snFov", "arCol", "snCol", "outline" })
                 PlayerPrefs.DeleteKey("T26set_" + k);
             PlayerPrefs.Save();
-        }
-
-        static void Title(float x, ref float y, float w, float rh, string t)
-        {
-            Text(new Rect(x, y, w, rh), t, head, new Color(1f, 0.62f, 0.15f));
-            y += rh;
         }
 
         static bool Row(float x, ref float y, float w, float rh, string name, string val)
