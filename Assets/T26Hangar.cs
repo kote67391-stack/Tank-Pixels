@@ -170,7 +170,7 @@ public class T26Hangar : MonoBehaviour
         }
         else if (stage == Stage.Menu)
         {
-            if (!treeOpen && StartKey()) StartBattle();
+            if (!treeOpen && !T26Settings.Open && StartKey()) StartBattle();
         }
         else if (stage == Stage.FadeOut)
         {
@@ -198,7 +198,7 @@ public class T26Hangar : MonoBehaviour
         }
     }
 
-    void StartBattle() { if (stage == Stage.Menu) { stage = Stage.FadeOut; stageT = 0f; } }
+    void StartBattle() { if (stage == Stage.Menu) { T26Settings.Close(); stage = Stage.FadeOut; stageT = 0f; } }
 
     static bool StartKey()
     {
@@ -794,7 +794,8 @@ public class T26Hangar : MonoBehaviour
                     Rect mb = new Rect(go.x - mw - 14f, m, mw, bh2);
                     float pw = w * 0.26f, ih = h * 0.11f;
                     Rect mp = new Rect(mb.xMax - pw, mb.yMax + 10f, pw, ih * 2f + 18f);
-                    hit = modesOpen ? new Rect[] { go, fk, mb, mp } : new Rect[] { go, fk, mb };
+                    T26Settings.Draw();   // кнопка НАСТРОЙКИ слева вверху
+                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, T26Settings.Open ? T26Settings.PanelRect : mb };
                     if (ev.type == EventType.Repaint)
                     {
                         bool over = go.Contains(ev.mousePosition);

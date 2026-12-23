@@ -158,6 +158,8 @@ public class T26Controller : MonoBehaviour
     void OnDisable()
     {
         SetHover(null);
+        T26Settings.Close();
+        if (pausedBySettings) { pausedBySettings = false; Time.timeScale = 1f; }
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -213,7 +215,8 @@ public class T26Controller : MonoBehaviour
 
     // враг под прицелом: красный контур вокруг танка
     T26Health hoverEnemy;
-    Color CurCrosshairColor { get { return crosshairColor; } }   // цвет прицела не меняется
+    Color CurCrosshairColor { get { return crosshairColor * (scoped ? T26Settings.SniperColor : T26Settings.ArcadeColor); } }   // цвет выбирается в настройках, при наведении не меняется
+    bool pausedBySettings;
 
     void SetHover(T26Health h)
     {
@@ -231,10 +234,11 @@ public class T26Controller : MonoBehaviour
         if (hp != null && hp.Spectating) { DrawSpectatorLabel(); return; }
         if (scoped) { DrawScope(); return; }
         scopeFade = 0f;
+        if (!captured) { GUI.depth = -200; T26Settings.Draw(); }   // курсор отпущен (Esc) - доступны настройки
         if (!showCrosshair || !captured || crosshairTex == null) return;
         if (hp != null && hp.repairMode && hp.PanelHit(inMouse) >= 0) return;   // над панелью вместо прицела обычный курсор
         if (Event.current.type != EventType.Repaint) return;
-        float s = crosshairSize;
+        float s = crosshairSize * T26Settings.ArcadeSize;
         GUI.color = CurCrosshairColor;
         GUI.DrawTexture(new Rect(inMouse.x - s * 0.5f, Screen.height - inMouse.y - s * 0.5f, s, s), crosshairTex);
         DrawSpreadRing(1f);
@@ -270,7 +274,7 @@ public class T26Controller : MonoBehaviour
 
     void DrawSpreadRing(float alpha)
     {
-        if (markRadius <= 0f) return;
+        if (markRadius <= 0f || !T26Settings.Ring) return;
         const int N = 48;
         float len = 2f * Mathf.PI * markRadius / N + 1f;
         Color c = CurCrosshairColor;
@@ -345,7 +349,7 @@ public class T26Controller : MonoBehaviour
 #endif
 
         // пока пишешь в чат, управление танком выключено
-        if (T26Chat.Typing || T26Hangar.Active)
+        if (T26Chat.Typing || T26Hangar.Active || T26Settings.Open)
         {
             inV = inH = inCamKeys = 0f;
             inFire = inZoom = inOrbit = inEsc = inClick = inClickR = inRepairDown = false;
@@ -366,6 +370,14 @@ public class T26Controller : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             return;
+        }
+
+        // открыты настройки в бою - игра на паузе
+        if (T26Settings.Open && captured) T26Settings.Close();
+        if (T26Settings.Open != pausedBySettings)
+        {
+            pausedBySettings = T26Settings.Open;
+            Time.timeScale = pausedBySettings ? 0f : 1f;
         }
 
         ReadInput();
@@ -404,7 +416,7 @@ public class T26Controller : MonoBehaviour
         // курсор: Esc отпускает, клик возвращает
         bool justCaptured = false;
         if (inEsc && captured) SetCaptured(false);
-        else if (inClick && !captured) { SetCaptured(true); justCaptured = true; }
+        else if (inClick && !captured && !T26Settings.Contains(new Vector2(inMouse.x, Screen.height - inMouse.y))) { SetCaptured(true); justCaptured = true; }
 
         // выбор модуля для ремонта: клик по иконке или клавиши 1-5
         if (hp.repairMode && captured && !justCaptured)
@@ -426,17 +438,18 @@ public class T26Controller : MonoBehaviour
         float hullYaw = transform.eulerAngles.y;
         if (cameraFollowsHull && !scoped) camYaw += Mathf.DeltaAngle(lastHullYaw, hullYaw);
         lastHullYaw = hullYaw;
-        float sens = mouseSensitivity * (scoped ? 0.3f : 1f);
+        float sens = mouseSensitivity * (scoped ? 0.3f * T26Settings.SniperSens : T26Settings.CamSens);
+        float invert = T26Settings.InvertY ? -1f : 1f;
         if (scoped)
         {
             lookSm = Vector2.Lerp(lookSm, inLook, 1f - Mathf.Exp(-12f * dt));   // мягкое, не резкое наведение
             camYaw += lookSm.x * sens;
-            scopePitch = Mathf.Clamp(scopePitch - lookSm.y * sens, -elev.maxElevation, elev.maxDepression);
+            scopePitch = Mathf.Clamp(scopePitch - lookSm.y * sens * invert, -elev.maxElevation, elev.maxDepression);
         }
         else if (captured && inOrbit)
         {
             camYaw += inLook.x * sens;
-            camPitch = Mathf.Clamp(camPitch - inLook.y * sens, minPitch, maxPitch);
+            camPitch = Mathf.Clamp(camPitch - inLook.y * sens * invert, minPitch, maxPitch);
         }
         camYaw += inCamKeys * keyTurnSpeed * dt;
 
@@ -488,7 +501,7 @@ public class T26Controller : MonoBehaviour
             tank.AimTurretAtPoint(point, turretTraverseSpeed * hp.TurretMul);
             elev.AimAtPoint(point);
         }
-        SetHover(seen);
+        SetHover(T26Settings.Outline ? seen : null);
 
         UpdateSpread(dt);
 
@@ -637,7 +650,7 @@ public class T26Controller : MonoBehaviour
         // тот же прицел, что и обычно: кружок с крестиком
         if (crosshairTex != null)
         {
-            float cs = crosshairSize * 1.2f;
+            float cs = crosshairSize * 1.2f * T26Settings.SniperSize;
             Color cc = CurCrosshairColor;
             GUI.color = new Color(cc.r, cc.g, cc.b, scopeFade);
             GUI.DrawTexture(new Rect(cx - cs * 0.5f, cy - cs * 0.5f, cs, cs), crosshairTex);
@@ -682,7 +695,7 @@ public class T26Controller : MonoBehaviour
             cam.transform.position = sp;
             cam.transform.rotation = sr;
         }
-        float fov = scoped ? sniperFov : normalFov;
+        float fov = scoped ? T26Settings.SniperFov : normalFov;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, 1f - Mathf.Exp(-(scoped ? 4f : 7f) * Time.deltaTime));
         if (tank.Turret != null && (hp == null || !hp.Spectating)) UpdateGunMarker();
     }
