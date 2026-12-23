@@ -62,8 +62,17 @@ public class T26BotSpawner : MonoBehaviour
     void Start()
     {
         MatchOver = false;
+    }
+
+    // танки расставляются после кнопки В БОЙ, когда уже выбран режим
+    bool setup, range;
+
+    void SetupMatch()
+    {
+        setup = true;
+        range = T26Hangar.Mode == 1;
         Transform c = center != null ? center : transform;
-        MakeBaseMarkers(c.position);
+        if (!range) MakeBaseMarkers(c.position);
 
         // игрок стартует на своей базе (и возрождается там же)
         var ctl = FindFirstObjectByType<T26Controller>();
@@ -78,8 +87,87 @@ public class T26BotSpawner : MonoBehaviour
             ctl.ResetCamera();
         }
 
+        if (range)
+        {
+            for (int i = 0; i < targets.Length; i++) SpawnTarget(i);
+            return;
+        }
         for (int i = 0; i < teamSize - 1; i++) Spawn(0);   // один танк в твоей команде - это ты
         for (int i = 0; i < teamSize; i++) Spawn(1);
+    }
+
+    // --------------------------------------------------------- полигон
+    class Target { public float dist, side, yaw; public int variant; public GameObject go; public float respawnAt = -1f; }
+    readonly Target[] targets =
+    {
+        new Target { dist = 15f, side = -6f, yaw = 180f, variant = 0 },
+        new Target { dist = 25f, side = 7f, yaw = 90f, variant = 1 },
+        new Target { dist = 35f, side = -11f, yaw = 135f, variant = 2 },
+        new Target { dist = 50f, side = 3f, yaw = 180f, variant = 0 },
+        new Target { dist = 65f, side = 14f, yaw = 90f, variant = 2 },
+        new Target { dist = 75f, side = -8f, yaw = 180f, variant = 1 },
+    };
+    const float TargetRespawn = 9f;
+
+    // мишень: танк без мозгов - не ездит и не стреляет
+    void SpawnTarget(int i)
+    {
+        Target t = targets[i];
+        Transform c = center != null ? center : transform;
+        Quaternion baseRot;
+        Vector3 from = SlotPos(0, PlayerSlot, c.position, out baseRot);
+        Vector3 pos = from - axis * t.dist + Vector3.Cross(Vector3.up, axis) * t.side;
+
+        var go = new GameObject("T26_Target");
+        go.SetActive(false);
+        go.transform.position = pos;
+        go.transform.rotation = baseRot * Quaternion.Euler(0f, t.yaw, 0f);
+        var tank = go.AddComponent<T26Tank>();
+        tank.voxelSize = voxelSize;
+        tank.variant = t.variant;
+        var hp = go.AddComponent<T26Health>();
+        hp.respawnAtStart = false;
+        hp.isPlayer = false;
+        hp.team = 1;
+        hp.wreckLifetime = TargetRespawn - 1f;   // остов убирается до появления новой мишени
+        go.SetActive(true);
+        t.go = go;
+        t.respawnAt = -1f;
+    }
+
+    void UpdateRange()
+    {
+        for (int i = 0; i < targets.Length; i++)
+        {
+            Target t = targets[i];
+            if (t.go != null) continue;
+            if (t.respawnAt < 0f) t.respawnAt = Time.time + TargetRespawn;
+            else if (Time.time >= t.respawnAt) SpawnTarget(i);
+        }
+        if (ExitKey()) BackToHangar();
+    }
+
+    static bool ExitKey()
+    {
+        if (T26Chat.Typing) return false;
+#if ENABLE_INPUT_SYSTEM
+        var k = UnityEngine.InputSystem.Keyboard.current;
+        return k != null && k.backspaceKey.wasPressedThisFrame;
+#else
+        return Input.GetKeyDown(KeyCode.Backspace);
+#endif
+    }
+
+    void DrawRangeHud()
+    {
+        float w = 420f, h = 30f;
+        Rect r = new Rect((Screen.width - w) * 0.5f, 8f, w, h);
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        hudStyle.alignment = TextAnchor.MiddleCenter;
+        hudStyle.normal.textColor = Color.white;
+        GUI.Label(r, "ПОЛИГОН    Backspace - в ангар", hudStyle);
     }
 
     void Update()
@@ -94,6 +182,8 @@ public class T26BotSpawner : MonoBehaviour
             return;
         }
         if (T26Hangar.Active || MatchOver) return;
+        if (!setup) { SetupMatch(); return; }
+        if (range) { UpdateRange(); return; }
 
         if (playerHp == null)
         {
@@ -259,7 +349,7 @@ public class T26BotSpawner : MonoBehaviour
     // счётчик живых танков вверху экрана и экран результатов боя
     void OnGUI()
     {
-        if (T26Hangar.Active) return;
+        if (T26Hangar.Active || !setup) return;
         GUI.depth = -50;
         if (MatchOver) { DrawResult(); return; }
         if (Event.current.type != EventType.Repaint) return;
@@ -267,6 +357,7 @@ public class T26BotSpawner : MonoBehaviour
         {
             hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         }
+        if (range) { DrawRangeHud(); return; }
         float w = 360f, h = 30f;
         Rect r = new Rect((Screen.width - w) * 0.5f, 8f, w, h);
         GUI.color = new Color(0f, 0f, 0f, 0.45f);

@@ -81,6 +81,10 @@ public class T26Hangar : MonoBehaviour
     // награда за бой
     public static void AddReward(int xp, int freeXp, int credits) { Xp = Xp + xp; FreeXp = FreeXp + freeXp; Credits = Credits + credits; }
 
+    // режим боя: 0 - стандартный бой 10x10, 1 - полигон
+    public static int Mode { get { return PlayerPrefs.GetInt("T26mode", 0); } set { PlayerPrefs.SetInt("T26mode", value); PlayerPrefs.Save(); } }
+    bool modesOpen;
+
     bool dragging;
     T26Controller pc;
     Rect[] hit = new Rect[0];
@@ -669,6 +673,51 @@ public class T26Hangar : MonoBehaviour
         }
     }
 
+    void DrawModes(float h, Rect mb, Rect mp, float ih, Color orange, Event ev)
+    {
+        string[] names = { "СТАНДАРТНЫЙ БОЙ 10x10", "ПОЛИГОН" };
+        string[] descs = { "Две команды по 10 танков, награда за бой", "Мишени на разных дистанциях, без награды" };
+        bool click = ev.type == EventType.MouseDown && ev.button == 0;
+
+        if (ev.type == EventType.Repaint)
+        {
+            bool over = mb.Contains(ev.mousePosition) || modesOpen;
+            Fill(new Rect(mb.x - 3f, mb.y - 3f, mb.width + 6f, mb.height + 6f), new Color(0f, 0f, 0f, 0.6f));
+            Fill(mb, over ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.92f));
+            var ts = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.028f) };
+            var ss = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.015f) };
+            Outlined(new Rect(mb.x, mb.y, mb.width, mb.height * 0.62f), "РЕЖИМЫ", ts, Color.white);
+            Outlined(new Rect(mb.x, mb.y + mb.height * 0.58f, mb.width, mb.height * 0.36f), Mode == 1 ? "полигон" : "бой 10x10", ss, orange);
+        }
+
+        if (modesOpen)
+        {
+            if (ev.type == EventType.Repaint) Fill(mp, new Color(0f, 0f, 0f, 0.85f));
+            for (int i = 0; i < names.Length; i++)
+            {
+                Rect r = new Rect(mp.x + 6f, mp.y + 6f + i * (ih + 6f), mp.width - 12f, ih);
+                if (ev.type == EventType.Repaint)
+                {
+                    bool sel = Mode == i;
+                    Fill(r, r.Contains(ev.mousePosition) ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.95f));
+                    if (sel) Fill(new Rect(r.x, r.y, 4f, r.height), orange);
+                    var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.024f) };
+                    var ds = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.016f), wordWrap = true };
+                    Outlined(new Rect(r.x + 16f, r.y + r.height * 0.08f, r.width - 24f, r.height * 0.48f), names[i], ns, sel ? orange : Color.white);
+                    Outlined(new Rect(r.x + 16f, r.y + r.height * 0.52f, r.width - 24f, r.height * 0.42f), descs[i], ds, new Color(1f, 1f, 1f, 0.8f));
+                }
+                if (click && r.Contains(ev.mousePosition)) { Mode = i; modesOpen = false; ev.Use(); }
+            }
+        }
+
+        if (ev.type == EventType.MouseDown && ev.button == 0)
+        {
+            if (mb.Contains(ev.mousePosition)) { modesOpen = !modesOpen; ev.Use(); }
+            else if (modesOpen && !mp.Contains(ev.mousePosition)) modesOpen = false;
+        }
+        if (modesOpen && ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Escape) { modesOpen = false; ev.Use(); }
+    }
+
     void OnGUI()
     {
         GUI.depth = -1000;
@@ -740,7 +789,12 @@ public class T26Hangar : MonoBehaviour
                     Rect go = new Rect(w - bw2 - m, m, bw2, bh2);
                     float fs = h * 0.13f;
                     Rect fk = new Rect(w - fs - m, h - fs - m, fs, fs);
-                    hit = new Rect[] { go, fk };
+                    // кнопка РЕЖИМЫ слева от В БОЙ и выпадающий список режимов под ней
+                    float mw = w * 0.13f;
+                    Rect mb = new Rect(go.x - mw - 14f, m, mw, bh2);
+                    float pw = w * 0.26f, ih = h * 0.11f;
+                    Rect mp = new Rect(mb.xMax - pw, mb.yMax + 10f, pw, ih * 2f + 18f);
+                    hit = modesOpen ? new Rect[] { go, fk, mb, mp } : new Rect[] { go, fk, mb };
                     if (ev.type == EventType.Repaint)
                     {
                         bool over = go.Contains(ev.mousePosition);
@@ -771,6 +825,7 @@ public class T26Hangar : MonoBehaviour
                         var ls = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.016f) };
                         Outlined(new Rect(fk.x, fk.y + fk.height * 0.70f, fk.width, fk.height * 0.28f), "ИССЛЕДОВАНИЯ", ls, Color.white);
                     }
+                    DrawModes(h, mb, mp, ih, orange, ev);
                     if (ev.type == EventType.MouseDown && ev.button == 0 && go.Contains(ev.mousePosition)) { ev.Use(); StartBattle(); }
                     if (ev.type == EventType.MouseDown && ev.button == 0 && fk.Contains(ev.mousePosition)) { ev.Use(); treeOpen = true; }
                 }
