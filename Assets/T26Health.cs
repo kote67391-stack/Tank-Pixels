@@ -585,11 +585,11 @@ namespace T26Voxel
                 emitSmoke -= dt;
                 while (emitSmoke <= 0f)
                 {
-                    emitSmoke += 0.16f;
+                    emitSmoke += 0.24f;
                     Vector3 p = transform.TransformPoint(new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(1.5f, 2.0f), Random.Range(-1.2f, 0.8f)) * k);
-                    float g = Random.Range(0.08f, 0.2f);
+                    float g = Random.Range(0.18f, 0.32f);
                     T26Fx.Puff(p, new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(1.5f, 2.5f), Random.Range(-0.4f, 0.4f)) * k,
-                               Random.Range(0.5f, 0.9f) * k, Random.Range(1.8f, 2.6f), new Color(g, g, g), true);
+                               Random.Range(0.22f, 0.42f) * k, Random.Range(1.6f, 2.4f), new Color(g, g, g), true);
                 }
             }
 
@@ -1837,7 +1837,7 @@ namespace T26Voxel
                     if (wreckMat.HasProperty("_BaseMap")) wreckMat.SetTexture("_BaseMap", wreckTex);
                     if (wreckMat.HasProperty("_MainTex")) wreckMat.SetTexture("_MainTex", wreckTex);
                 }
-                Color burnt = new Color(0.24f, 0.23f, 0.22f);
+                Color burnt = new Color(0.46f, 0.43f, 0.40f);
                 if (wreckMat.HasProperty("_BaseColor")) wreckMat.SetColor("_BaseColor", burnt);
                 if (wreckMat.HasProperty("_Color")) wreckMat.SetColor("_Color", burnt);
                 for (int i = 0; i < rends.Length; i++) rends[i].sharedMaterial = wreckMat;
