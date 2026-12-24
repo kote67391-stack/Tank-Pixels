@@ -1,6 +1,7 @@
 // ============================================================================
 //  T26Parts.cs - что отлетает от танка при взрыве: часть колёс, звенья гусениц,
-//  топливные баки, ящики, листы и заклёпки. Корпус, башня и пушка не отрываются.
+//  листы и заклёпки; у БТ-5 и БТ-7 ещё ящик с крыла и выхлопная труба (только то, что
+//  реально есть на модели). Корпус, башня и пушка не отрываются.
 //  Вешать ничего не надо: вызывается из T26Health, когда появляется остов.
 // ============================================================================
 using System.Collections.Generic;
@@ -13,7 +14,7 @@ namespace T26Voxel
         static Material olive, dark, steel, rust;
 
         // model - копия танка на остове; life - сколько лежать обломкам (0 = навсегда)
-        public static void Scatter(Transform wreck, Transform model, float voxel, bool ammoBlow, float life)
+        public static void Scatter(Transform wreck, Transform model, float voxel, bool ammoBlow, float life, int variant)
         {
             if (!T26Settings.Chunks) return;
             EnsureMats();
@@ -57,18 +58,14 @@ namespace T26Voxel
                 }
             }
 
-            // топливные баки
-            int tanks = ammoBlow ? Random.Range(2, 4) : Random.Range(1, 3);
-            for (int i = 0; i < tanks; i++)
-                Throw(Barrel(k), wreck, center, k, groundY, 0.15f * k, life);
-
-            // ящик для инструмента, сорванные листы и труба
-            if (Random.value < 0.8f) Throw(Block("Box", PrimitiveType.Cube, olive, new Vector3(0.55f, 0.22f, 0.28f) * k), wreck, center, k, groundY, 0.11f * k, life);
+            // ящик с крыла и выхлопная труба есть только у БТ-5 и БТ-7
+            bool hasBoxAndPipes = variant >= 2;
+            if (hasBoxAndPipes && Random.value < 0.8f) Throw(Block("Box", PrimitiveType.Cube, olive, new Vector3(0.55f, 0.22f, 0.28f) * k), wreck, center, k, groundY, 0.11f * k, life);
             int plates = Random.Range(2, 5);
             for (int i = 0; i < plates; i++)
                 Throw(Block("Plate", PrimitiveType.Cube, Random.value < 0.6f ? olive : rust,
                             new Vector3(Random.Range(0.2f, 0.45f), 0.04f, Random.Range(0.15f, 0.35f)) * k), wreck, center, k, groundY, 0.02f * k, life);
-            Throw(Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
+            if (hasBoxAndPipes) Throw(Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
 
             // заклёпки и болты - мелочь, долго не лежит
             int rivets = ammoBlow ? 34 : 20;
@@ -113,23 +110,6 @@ namespace T26Voxel
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = mat;
             return go;
-        }
-
-        // бак: лежачий цилиндр с двумя тёмными обручами
-        static GameObject Barrel(float k)
-        {
-            var root = new GameObject("T26_FuelTank");
-            GameObject body = Block("Body", PrimitiveType.Cylinder, olive, new Vector3(0.3f, 0.32f, 0.3f) * k);
-            body.transform.SetParent(root.transform, false);
-            body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                GameObject band = Block("Band", PrimitiveType.Cylinder, dark, new Vector3(0.32f, 0.025f, 0.32f) * k);
-                band.transform.SetParent(root.transform, false);
-                band.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                band.transform.localPosition = new Vector3(0f, 0f, i * 0.18f * k);
-            }
-            return root;
         }
 
         static void EnsureMats()

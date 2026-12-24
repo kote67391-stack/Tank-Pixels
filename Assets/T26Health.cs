@@ -1889,8 +1889,8 @@ namespace T26Voxel
                 tbc.size = tbSz * vs;
             }
 
-            // от взрыва отлетают часть колёс, баки, листы и заклёпки (пушка и башня остаются)
-            T26Parts.Scatter(wreck.transform, clone.transform, vs, forceBlow, wreckLifetime > 0f ? Mathf.Max(1f, wreckLifetime - 0.5f) : 0f);
+            // от взрыва отлетают часть колёс, куски гусениц, листы и заклёпки (пушка и башня остаются)
+            T26Parts.Scatter(wreck.transform, clone.transform, vs, forceBlow, wreckLifetime > 0f ? Mathf.Max(1f, wreckLifetime - 0.5f) : 0f, tank != null ? tank.variant : 0);
         }
 
         // ================================================================== GUI
