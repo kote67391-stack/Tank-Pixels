@@ -739,7 +739,11 @@ namespace T26Voxel
         public float penetration = 50f;
 
         // выстрел из дула танка: откат пушки + снаряд
-        public static T26Shell Fire(T26Tank tank, GameObject owner, float speed, float damage, float spreadDeg, GameObject prefab, float penetration = 50f)
+        // начальная скорость бронебойного снаряда, м/с:
+        // Т-26 обр. 1933 (45-мм 20-К) 760, БТ-2 (37-мм Б-3) 700, БТ-5 и БТ-7 (45-мм 20-К) 760
+        public static float MuzzleSpeed(int variant) { return variant == 1 ? 700f : 760f; }
+
+        public static T26Shell Fire(T26Tank tank, GameObject owner, float damage, float spreadDeg, GameObject prefab, float penetration = 50f)
         {
             if (owner != null) { var susp = owner.GetComponent<T26Suspension>(); if (susp != null) susp.Kick(); }
             tank.Fire();
@@ -773,7 +777,7 @@ namespace T26Voxel
             sh.owner = owner;
             sh.damage = damage;
             sh.penetration = penetration;
-            sh.velocity = dir * speed;
+            sh.velocity = dir * MuzzleSpeed(tank.variant);
             return sh;
         }
 
@@ -2240,7 +2244,6 @@ namespace T26Voxel
         public float aimToleranceDeg = 5f;
         [Tooltip("Разброс снарядов в градусах (больше = мажет чаще)")]
         public float spreadDeg = 2.5f;
-        public float shellSpeed = 40f;
         public float shellDamage = 20f;
         [Tooltip("Пробитие снаряда бота, мм (у игрока по умолчанию 60)")]
         public float shellPenetration = 50f;
@@ -2417,7 +2420,7 @@ namespace T26Voxel
 
             nextShot = Time.time + reloadTime * Random.Range(0.8f, 1.3f) * (me != null ? me.ReloadMul : 1f);
             aimHeight = Random.Range(0.5f, 1.8f);   // в следующий раз целимся в другое место (гусеницы, корпус, башня)
-            T26Shell.Fire(tank, gameObject, shellSpeed, shellDamage, spreadDeg, null, shellPenetration);
+            T26Shell.Fire(tank, gameObject, shellDamage, spreadDeg, null, shellPenetration);
         }
     }
 }

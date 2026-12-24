@@ -34,7 +34,6 @@ public class T26Controller : MonoBehaviour
     [Header("Башня и стрельба")]
     [Tooltip("Скорость поворота башни, градусов в секунду (у настоящего Т-26 башня ручная, около 20-25)")]
     public float turretTraverseSpeed = 24f;
-    public float shellSpeed = 45f;
     public float reloadTime = 1.2f;
     public float shellDamage = 25f;
     [Tooltip("Пробитие снаряда игрока, мм (у ботов по умолчанию 50)")]
@@ -672,11 +671,11 @@ public class T26Controller : MonoBehaviour
 
     void Shoot()
     {
-        T26Shell shell = T26Shell.Fire(tank, gameObject, shellSpeed, shellDamage, 0f, shellPrefab, shellPenetration);
+        T26Shell shell = T26Shell.Fire(tank, gameObject, shellDamage, 0f, shellPrefab, shellPenetration);
         // снаряд летит в случайную точку внутри кружка разброса
         Vector2 off = Random.insideUnitCircle * spread;
         Vector3 dir = Quaternion.LookRotation(shell.velocity) * (Quaternion.Euler(-off.y, off.x, 0f) * Vector3.forward);
-        shell.velocity = dir * shellSpeed;
+        shell.velocity = dir * shell.velocity.magnitude;
         shell.transform.rotation = Quaternion.LookRotation(dir);
         spread = Mathf.Min(maxSpread, spread + shotSpread);
         shake = 1f;
