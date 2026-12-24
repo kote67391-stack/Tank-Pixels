@@ -205,7 +205,14 @@ public class TrackPath
 
     public TrackPath(int variant)
     {
-        if (variant == 2) InitBT5(); else if (variant == 1) InitBT2(); else InitT26();
+        if (variant == 3) InitBT7(); else if (variant == 2) InitBT5(); else if (variant == 1) InitBT2(); else InitT26();
+    }
+
+    void InitBT7()
+    {
+        int gi;
+        BT7Design.BuildPath(Z, Y, out gi);
+        Finish(gi);
     }
 
     void InitBT5()
@@ -690,15 +697,15 @@ public class T26Tank : MonoBehaviour
     public float recoilDistance = 0.35f;
     public float recoilReturnSpeed = 5f;
 
-    [Tooltip("Какой танк собирать: 0 = Т-26, 1 = БТ-2")]
+    [Tooltip("Какой танк собирать: 0 = Т-26, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7")]
     public int variant = 0;
 
     [HideInInspector] public bool turretJammed;   // привод башни сломан (ставит T26Health)
 
     // половина колеи (для расчёта скоростей гусениц при повороте)
     public float TrackHalfWidth { get { return TrackXu * voxelSize; } }
-    float TrackXu { get { return variant == 2 ? BT5Design.TrackX : (variant == 1 ? BT2Design.TrackX : T26Design.TrackX); } }
-    float WheelXu { get { return variant == 2 ? BT5Design.WheelX : (variant == 1 ? BT2Design.WheelX : T26Design.WheelX); } }
+    float TrackXu { get { return variant == 3 ? BT7Design.TrackX : variant == 2 ? BT5Design.TrackX : (variant == 1 ? BT2Design.TrackX : T26Design.TrackX); } }
+    float WheelXu { get { return variant == 3 ? BT7Design.WheelX : variant == 2 ? BT5Design.WheelX : (variant == 1 ? BT2Design.WheelX : T26Design.WheelX); } }
 
     public Transform Turret { get; private set; }
     public Transform Gun { get; private set; }
@@ -786,16 +793,17 @@ public class T26Tank : MonoBehaviour
 
         bool bt = variant >= 1;
         bool b5 = variant == 2;
-        Vector3 turretAbs = b5 ? BT5Design.TurretPivot : (bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2));
-        Vector3 gunAbs = b5 ? BT5Design.GunPivot : (bt ? BT2Design.GunPivot : new Vector3(0, 38, 18));
-        float muzzleZ = b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
+        bool b7 = variant == 3;
+        Vector3 turretAbs = b7 ? BT7Design.TurretPivot : b5 ? BT5Design.TurretPivot : (bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2));
+        Vector3 gunAbs = b7 ? BT7Design.GunPivot : b5 ? BT5Design.GunPivot : (bt ? BT2Design.GunPivot : new Vector3(0, 38, 18));
+        float muzzleZ = b7 ? BT7Design.MuzzleZ : b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
 
         // корпус
-        MakePart("Hull", modelRoot, b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull), Vector3.zero, Vector3.zero, mat);
+        MakePart("Hull", modelRoot, b7 ? (Func<VoxelModel>)BT7Design.BuildHull : b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull), Vector3.zero, Vector3.zero, mat);
 
         // башня и пушка
-        Transform turret = MakePart("Turret", modelRoot, b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);
-        Transform gun = MakePart("Gun", turret, b5 ? (Func<VoxelModel>)BT5Design.BuildGun : (bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun), gunAbs, gunAbs - turretAbs, mat);
+        Transform turret = MakePart("Turret", modelRoot, b7 ? (Func<VoxelModel>)BT7Design.BuildTurret : b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);
+        Transform gun = MakePart("Gun", turret, b7 ? (Func<VoxelModel>)BT7Design.BuildGun : b5 ? (Func<VoxelModel>)BT5Design.BuildGun : (bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun), gunAbs, gunAbs - turretAbs, mat);
         var muzzle = new GameObject("Muzzle").transform;
         muzzle.SetParent(gun, false);
         muzzle.localPosition = new Vector3(0, 0, muzzleZ * vs);
@@ -807,7 +815,15 @@ public class T26Tank : MonoBehaviour
         Mesh btSmall1 = null, btSmall2 = null, btBig = null;
         float[] wCZ = null, wCY = null;
         float edgeS1 = 0f, edgeS2 = 0f, edgeBig = 0f;
-        if (b5)
+        if (b7)
+        {
+            btSmall1 = CachedMesh("B7Sprocket", BT7Design.BuildSprocket, Vector3.zero);
+            btSmall2 = CachedMesh("B7Idler", BT7Design.BuildIdler, Vector3.zero);
+            btBig = CachedMesh("B7RoadWheel", BT7Design.BuildRoadDisc, Vector3.zero);
+            wCZ = BT7Design.CZ; wCY = BT7Design.CY;
+            edgeS1 = BT7Design.SprocketEdge; edgeS2 = BT7Design.IdlerEdge; edgeBig = BT7Design.BigEdge;
+        }
+        else if (b5)
         {
             btSmall1 = CachedMesh("B5Sprocket", BT5Design.BuildSprocket, Vector3.zero);
             btSmall2 = CachedMesh("B5Idler", () => T26Design.BuildSpokedWheel(BT5Design.IdlerEdge, 6), Vector3.zero);
@@ -861,7 +877,7 @@ public class T26Tank : MonoBehaviour
         sTopEnd = -1f;
         int n = Mathf.RoundToInt(path.Total / 2f);
         linkPitch = path.Total / n;
-        Mesh linkMesh = CachedMesh("TrackLink", variant == 2 ? (System.Func<VoxelModel>)T26Design.BuildLinkLight : T26Design.BuildLink, new Vector3(2.5f, 0.5f, 1f));
+        Mesh linkMesh = CachedMesh("TrackLink", variant >= 2 ? (System.Func<VoxelModel>)T26Design.BuildLinkLight : T26Design.BuildLink, new Vector3(2.5f, 0.5f, 1f));
         for (int side = 0; side < 2; side++)
         {
             var holder = new GameObject(side == 0 ? "Right_Track" : "Left_Track").transform;
@@ -1058,7 +1074,13 @@ public class T26Tank : MonoBehaviour
         sTopEnd = path.TopEndS;
         sFrontGround = path.FrontGroundS;
         float p2z = path.Z[1], p2y = path.Y[1];
-        if (variant == 2)
+        if (variant == 3)
+        {
+            // БТ-7: провисшая ветка на катках, перед танком валяются звенья
+            chainZ = new float[] { p2z, p2z + 8f, -34f, 32f, 42f, 49f, 56f, 160f };
+            chainY = new float[] { p2y, 17f, 16.6f, 16.6f, 15f, 7f, 0.9f, 0.9f };
+        }
+        else if (variant == 2)
         {
             // БТ-5: то же, что у БТ-2, но катки чуть другие
             chainZ = new float[] { p2z, p2z + 8f, -32f, 31f, 41f, 48f, 55f, 160f };

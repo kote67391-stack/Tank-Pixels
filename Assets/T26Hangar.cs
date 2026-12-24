@@ -58,11 +58,13 @@ public class T26Hangar : MonoBehaviour
             desc = "Колёсно-гусеничный скоростной танк с цилиндрической башней и скошенным лбом. Броня тоньше, чем у Т-26: 13 мм вместо 15 мм. Модули и ремонт те же." },
         new TNode { id = "bt5", name = "БТ-5", type = "Быстрый лёгкий танк", parent = "bt2", cost = 900, col = 2, row = 0.5f,
             desc = "Развитие БТ-2: большая цилиндрическая башня с длинной пушкой 45 мм и сплошные штампованные катки. Броня до 13 мм, высокая скорость. Модули и ремонт те же." },
+        new TNode { id = "bt7", name = "БТ-7", type = "Быстрый лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
+            desc = "Вершина серии БТ: коническая башня, пушка 45 мм, скошенный нос. Лоб корпуса 20 мм, прочность 320. Модули и ремонт те же." },
     };
 
-    // какие танки уже можно взять в бой: id -> вариант модели (0 = Т-26, 1 = БТ-2, 2 = БТ-5)
-    static int PlayableVariant(string id) { return id == "t26" ? 0 : (id == "bt2" ? 1 : (id == "bt5" ? 2 : -1)); }
-    public static int Selected { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26sel", 0), 0, 2); } }
+    // какие танки уже можно взять в бой: id -> вариант модели (0 = Т-26, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7)
+    static int PlayableVariant(string id) { return id == "t26" ? 0 : (id == "bt2" ? 1 : (id == "bt5" ? 2 : (id == "bt7" ? 3 : -1))); }
+    public static int Selected { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26sel", 0), 0, 3); } }
 
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
@@ -573,7 +575,7 @@ public class T26Hangar : MonoBehaviour
         float tx0 = m, tw = ix - m * 2f, ty0 = h * 0.20f, th = h * 0.72f;
         // дерево растёт снизу вверх: внизу Т-26, выше развилка, ещё выше следующая ступень
         float nw = tw * 0.25f, nh = h * 0.125f;
-        float TierY(int tier) { return ty0 + h * 0.03f + (th - nh - h * 0.03f) * (1f - tier / 2f); }
+        float TierY(int tier) { return ty0 + h * 0.03f + (th - nh - h * 0.03f) * (1f - tier / 3f); }
         Rect NodeRect(TNode n) { return new Rect(tx0 + tw * n.row - nw * 0.5f, TierY(n.col), nw, nh); }
 
         // линии развилки
@@ -592,8 +594,8 @@ public class T26Hangar : MonoBehaviour
                 Fill(new Rect(x2 - lt * 0.5f, y2, lt, ym - y2), lc);                                  // вверх к ребёнку
             }
             // подписи ступеней
-            string[] tiers = { "СТУПЕНЬ I", "СТУПЕНЬ II", "СТУПЕНЬ III" };
-            for (int i = 0; i < 3; i++)
+            string[] tiers = { "СТУПЕНЬ I", "СТУПЕНЬ II", "СТУПЕНЬ III", "СТУПЕНЬ IV" };
+            for (int i = 0; i < 4; i++)
                 Outlined(new Rect(tx0, TierY(i) - h * 0.035f, nw, h * 0.035f), tiers[i], small, new Color(1f, 1f, 1f, 0.55f));
         }
 
