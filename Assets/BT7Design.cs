@@ -12,7 +12,7 @@ public static class BT7Design
 
     // колёса с заднего на передний: ведущее (с отверстиями), 4 больших катка, направляющее
     public static readonly float[] CZ = { -48.9f, -34.5f, -16.45f, 8.3f, 32.1f, 48.2f };
-    public static readonly float[] CY = { 10.65f, 8.3f, 8.3f, 8.4f, 8.4f, 13.8f };
+    public static readonly float[] CY = { 10.65f, 8.4f, 8.4f, 8.4f, 8.4f, 13.8f };
     public static readonly float[] CR = { 6.5f, 8.1f, 8.1f, 8.1f, 8.1f, 4.9f };   // радиус центральной линии гусеницы
     public const float BigEdge = 7.5f, SprocketEdge = 6f, IdlerEdge = 4.4f;
 
