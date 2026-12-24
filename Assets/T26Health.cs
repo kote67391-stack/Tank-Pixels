@@ -315,15 +315,15 @@ namespace T26Voxel
             }
             else if (kind == T26HitResult.NoPen)
             {
-                // не пробил: выпуклая лепёшка из ступенчатых колец светлого металла и тёмная трещина
+                // не пробил: выпуклая лепёшка из ступенчатых колец серебристого металла и тёмная трещина
                 for (int a = -3; a <= 3; a++)
                     for (int b = -3; b <= 3; b++)
                     {
                         float r = Mathf.Sqrt(a * a + b * b);
                         float rnd = Random.value;
-                        if (r <= 1.01f) pat[new Vector2Int(a, b)] = Cell(T26Design.STL, 0.9f, 1f);
-                        else if (r <= 2.1f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.6f ? T26Design.STL : T26Design.TRK_L, 0.6f, 1f);
-                        else if (r <= 3.1f && rnd >= 0.2f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.55f ? T26Design.TRK_L : T26Design.STL, 0.3f, 1f);
+                        if (r <= 1.01f) pat[new Vector2Int(a, b)] = Cell(T26Design.SILVER, 0.9f, 1f);
+                        else if (r <= 2.1f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.6f ? T26Design.SILVER : T26Design.STL, 0.6f, 1f);
+                        else if (r <= 3.1f && rnd >= 0.2f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.55f ? T26Design.STL : T26Design.SILVER, 0.3f, 1f);
                     }
                 pat[new Vector2Int(-1, 1)] = Cell(T26Design.BLK, 0.7f, 0.5f);    // трещина от верха-слева
                 pat[new Vector2Int(-2, 1)] = Cell(T26Design.BLK, 0.55f, 0.5f);
@@ -338,10 +338,10 @@ namespace T26Voxel
                         float u = a * da + b * db, w = -a * db + b * da;
                         float e = Mathf.Sqrt((u / 2.3f) * (u / 2.3f) + (w / 1.4f) * (w / 1.4f));
                         float rnd = Random.value;
-                        if (e <= 0.45f) pat[new Vector2Int(a, b)] = Cell(T26Design.STL, 0.75f, 1f);
-                        else if (e <= 0.8f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.6f ? T26Design.STL : T26Design.TRK_L, 0.45f, 1f);
-                        else if (e <= 1.05f) { if (rnd >= 0.2f) pat[new Vector2Int(a, b)] = Cell(T26Design.TRK_L, 0.22f, 1f); }
-                        else if (u >= 2.6f && u <= 5.4f && Mathf.Abs(w) <= 0.6f) pat[new Vector2Int(a, b)] = Cell(T26Design.STL, 0.12f, 0.8f);   // царапина по ходу
+                        if (e <= 0.45f) pat[new Vector2Int(a, b)] = Cell(T26Design.SILVER, 0.75f, 1f);
+                        else if (e <= 0.8f) pat[new Vector2Int(a, b)] = Cell(rnd < 0.6f ? T26Design.SILVER : T26Design.STL, 0.45f, 1f);
+                        else if (e <= 1.05f) { if (rnd >= 0.2f) pat[new Vector2Int(a, b)] = Cell(T26Design.STL, 0.22f, 1f); }
+                        else if (u >= 2.6f && u <= 5.4f && Mathf.Abs(w) <= 0.6f) pat[new Vector2Int(a, b)] = Cell(T26Design.SILVER, 0.12f, 0.8f);   // царапина по ходу
                     }
                 pat[new Vector2Int(Mathf.RoundToInt(-da * 2f), Mathf.RoundToInt(-db * 2f))] = Cell(T26Design.BLK, 0.2f, 1f);   // выбоина в начале
             }

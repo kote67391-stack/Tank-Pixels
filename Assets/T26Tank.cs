@@ -314,7 +314,7 @@ public static class T26Design
 {
     // индексы палитры
     public const int OLV = 0, OLV_L = 1, OLV_D = 2, OLV_X = 3, TRK = 4, TRK_L = 5, WHL = 6, RED = 7,
-                     WHT = 8, BLK = 9, STL = 10, LENS = 11, RUST = 12, GRL = 13, HUB = 14, TIRE = 15;
+                     WHT = 8, BLK = 9, STL = 10, LENS = 11, RUST = 12, GRL = 13, HUB = 14, TIRE = 15, SILVER = 16;
 
     public static readonly byte[][] PaletteRGB = new byte[][]
     {
@@ -334,6 +334,7 @@ public static class T26Design
         new byte[] { 34, 38, 26},  // 13 решётка мотора
         new byte[] {156,162, 86},  // 14 ступицы
         new byte[] { 46, 48, 40},  // 15 резина катков
+        new byte[] {222,228,236},  // 16 серебро (следы рикошетов)
     };
 
     // ---- геометрия подвески / гусеницы (единицы = воксели) ----

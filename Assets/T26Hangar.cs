@@ -52,13 +52,13 @@ public class T26Hangar : MonoBehaviour
     class TNode { public string id, name, type, desc, parent; public int cost, col; public float row; }
     static readonly TNode[] Nodes =
     {
-        new TNode { id = "t26", name = "Т-26", type = "Лёгкий танк", parent = null, cost = 0, col = 0, row = 0.5f,
+        new TNode { id = "t26", name = "Т-26", type = "Лёгкий танк", parent = null, cost = 0, col = 0, row = 0.125f,
             desc = "Основа всего дерева. Надёжный лёгкий танк с пушкой 45 мм. Можно взять в бой с самого начала." },
-        new TNode { id = "bt2", name = "БТ-2", type = "Быстрый лёгкий танк", parent = "t26", cost = 600, col = 1, row = 0.5f,
+        new TNode { id = "bt2", name = "БТ-2", type = "Быстрый лёгкий танк", parent = "t26", cost = 600, col = 0, row = 0.375f,
             desc = "Колёсно-гусеничный скоростной танк с цилиндрической башней и скошенным лбом. Броня тоньше, чем у Т-26: 13 мм вместо 15 мм. Модули и ремонт те же." },
-        new TNode { id = "bt5", name = "БТ-5", type = "Быстрый лёгкий танк", parent = "bt2", cost = 900, col = 2, row = 0.5f,
+        new TNode { id = "bt5", name = "БТ-5", type = "Быстрый лёгкий танк", parent = "bt2", cost = 900, col = 0, row = 0.625f,
             desc = "Развитие БТ-2: большая цилиндрическая башня с длинной пушкой 45 мм и сплошные штампованные катки. Броня до 13 мм, высокая скорость. Модули и ремонт те же." },
-        new TNode { id = "bt7", name = "БТ-7", type = "Быстрый лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
+        new TNode { id = "bt7", name = "БТ-7", type = "Быстрый лёгкий танк", parent = "bt5", cost = 1200, col = 0, row = 0.875f,
             desc = "Вершина серии БТ: коническая башня, пушка 45 мм, скошенный нос. Лоб корпуса 20 мм, прочность 325. Модули и ремонт те же." },
     };
 
@@ -573,12 +573,12 @@ public class T26Hangar : MonoBehaviour
         // поле дерева слева, информация справа
         float ix = w * 0.70f;
         float tx0 = m, tw = ix - m * 2f, ty0 = h * 0.20f, th = h * 0.72f;
-        // дерево растёт снизу вверх: внизу Т-26, выше развилка, ещё выше следующая ступень
-        float nw = tw * 0.25f, nh = h * 0.125f;
-        float TierY(int tier) { return ty0 + h * 0.03f + (th - nh - h * 0.03f) * (1f - tier / 3f); }
-        Rect NodeRect(TNode n) { return new Rect(tx0 + tw * n.row - nw * 0.5f, TierY(n.col), nw, nh); }
+        // все танки одной ступени стоят в ряд, слева направо по порядку изучения
+        float nw = tw * 0.22f, nh = h * 0.125f;
+        float rowY = ty0 + th * 0.42f;
+        Rect NodeRect(TNode n) { return new Rect(tx0 + tw * n.row - nw * 0.5f, rowY, nw, nh); }
 
-        // линии развилки
+        // линии между танками
         if (ev.type == EventType.Repaint)
         {
             foreach (var n in Nodes)
@@ -587,16 +587,9 @@ public class T26Hangar : MonoBehaviour
                 TNode pn = FindNode(n.parent);
                 Rect a = NodeRect(pn), b = NodeRect(n);
                 Color lc = Researched(n.id) ? orange : (Researched(pn.id) ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.2f));
-                float x1 = a.center.x, y1 = a.y, x2 = b.center.x, y2 = b.yMax, ym = (y1 + y2) * 0.5f;
-                float lt = 3f;
-                Fill(new Rect(x1 - lt * 0.5f, ym, lt, y1 - ym), lc);                                  // вверх от родителя
-                Fill(new Rect(Mathf.Min(x1, x2) - lt * 0.5f, ym - lt * 0.5f, Mathf.Abs(x2 - x1) + lt, lt), lc);   // развилка
-                Fill(new Rect(x2 - lt * 0.5f, y2, lt, ym - y2), lc);                                  // вверх к ребёнку
+                Fill(new Rect(a.xMax, a.center.y - 1.5f, b.x - a.xMax, 3f), lc);
             }
-            // подписи ступеней
-            string[] tiers = { "СТУПЕНЬ I", "СТУПЕНЬ II", "СТУПЕНЬ III", "СТУПЕНЬ IV" };
-            for (int i = 0; i < 4; i++)
-                Outlined(new Rect(tx0, TierY(i) - h * 0.035f, nw, h * 0.035f), tiers[i], small, new Color(1f, 1f, 1f, 0.55f));
+            Outlined(new Rect(tx0, rowY - h * 0.05f, nw, h * 0.035f), "СТУПЕНЬ I", small, new Color(1f, 1f, 1f, 0.55f));
         }
 
         // танки
