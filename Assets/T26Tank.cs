@@ -799,7 +799,15 @@ public class T26Tank : MonoBehaviour
         float muzzleZ = b7 ? BT7Design.MuzzleZ : b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
 
         // корпус
-        MakePart("Hull", modelRoot, b7 ? (Func<VoxelModel>)BT7Design.BuildHull : b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull), Vector3.zero, Vector3.zero, mat);
+        Func<VoxelModel> hull = b7 ? (Func<VoxelModel>)BT7Design.BuildHull : b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull);
+        MakePart("Hull", modelRoot, () => T26Parts.WithoutStowage(hull(), variant), Vector3.zero, Vector3.zero, mat);
+        // ящики на крыльях - отдельные детали (при взрыве отрываются)
+        foreach (int[] box in T26Parts.Stowage(variant))
+        {
+            int[] bx = box;
+            var mid = new Vector3((bx[0] + bx[3]) * 0.5f, (bx[1] + bx[4]) * 0.5f, (bx[2] + bx[5]) * 0.5f);
+            MakePart("Stowage", modelRoot, () => T26Parts.OnlyBox(hull(), bx), mid, mid, mat);
+        }
 
         // башня и пушка
         Transform turret = MakePart("Turret", modelRoot, b7 ? (Func<VoxelModel>)BT7Design.BuildTurret : b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);

@@ -1,6 +1,6 @@
 // ============================================================================
 //  T26Parts.cs - что отлетает от танка при взрыве: часть колёс, звенья гусениц,
-//  листы и заклёпки; у БТ-5 и БТ-7 ещё ящик с крыла и выхлопная труба (только то, что
+//  листы и заклёпки; у БТ-5 и БТ-7 ещё ящики с крыльев и выхлопная труба (только то, что
 //  реально есть на модели). Корпус, башня и пушка не отрываются.
 //  Вешать ничего не надо: вызывается из T26Health, когда появляется остов.
 // ============================================================================
@@ -12,6 +12,51 @@ namespace T26Voxel
     public static class T26Parts
     {
         static Material olive, dark, steel, rust;
+
+        // ящики на крыльях: {x0,y0,z0, x1,y1,z1} в вокселях (верхние границы не входят).
+        // T26Tank вырезает их из корпуса в отдельные детали "Stowage", чтобы при взрыве они отрывались.
+        public static int[][] Stowage(int variant)
+        {
+            var list = new List<int[]>();
+            int[] zs; int y0, y1;
+            if (variant == 3) { zs = new[] { -31, -19, -5, 5, 20 }; y0 = 24; y1 = 31; }      // БТ-7: по 4 ящика на борт
+            else if (variant == 2) { zs = new[] { -34, -24, -12 }; y0 = 28; y1 = 30; }        // БТ-5: по 2 ящика на борт
+            else return list.ToArray();
+            for (int i = 0; i + 1 < zs.Length; i++)
+            {
+                list.Add(new[] { 16, y0, zs[i], 22, y1, zs[i + 1] });
+                list.Add(new[] { -22, y0, zs[i], -16, y1, zs[i + 1] });
+            }
+            return list.ToArray();
+        }
+
+        static bool Inside(int[] b, Int3 p)
+        {
+            return p.x >= b[0] && p.x < b[3] && p.y >= b[1] && p.y < b[4] && p.z >= b[2] && p.z < b[5];
+        }
+
+        // корпус без ящиков
+        public static VoxelModel WithoutStowage(VoxelModel hull, int variant)
+        {
+            var boxes = Stowage(variant);
+            var m = new VoxelModel();
+            foreach (var kv in hull.V)
+            {
+                bool cut = false;
+                foreach (var b in boxes) if (Inside(b, kv.Key)) { cut = true; break; }
+                if (!cut) m.Set(kv.Key.x, kv.Key.y, kv.Key.z, kv.Value);
+            }
+            return m;
+        }
+
+        // один ящик, взятый из корпуса
+        public static VoxelModel OnlyBox(VoxelModel hull, int[] box)
+        {
+            var m = new VoxelModel();
+            foreach (var kv in hull.V)
+                if (Inside(box, kv.Key)) m.Set(kv.Key.x, kv.Key.y, kv.Key.z, kv.Value);
+            return m;
+        }
 
         // model - копия танка на остове; life - сколько лежать обломкам (0 = навсегда)
         public static void Scatter(Transform wreck, Transform model, float voxel, bool ammoBlow, float life, int variant)
@@ -58,14 +103,27 @@ namespace T26Voxel
                 }
             }
 
-            // ящик с крыла и выхлопная труба есть только у БТ-5 и БТ-7
-            bool hasBoxAndPipes = variant >= 2;
-            if (hasBoxAndPipes && Random.value < 0.8f) Throw(Block("Box", PrimitiveType.Cube, olive, new Vector3(0.55f, 0.22f, 0.28f) * k), wreck, center, k, groundY, 0.11f * k, life);
+            // ящики с крыльев (настоящие детали модели, есть у БТ-5 и БТ-7): несколько штук, но не все
+            var boxes = new List<Transform>();
+            foreach (Transform c in model) if (c.name == "Stowage") boxes.Add(c);
+            int boxCount = Mathf.Min(boxes.Count - 1, ammoBlow ? Random.Range(3, 7) : Random.Range(2, 5));
+            for (int i = 0; i < boxCount; i++)
+            {
+                int n = Random.Range(0, boxes.Count);
+                Transform b = boxes[n];
+                boxes.RemoveAt(n);
+                var mf = b.GetComponent<MeshFilter>();
+                float halfHeight = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.extents.y : 0.1f * k;
+                b.SetParent(wreck, true);
+                Vector3 vel = Away(wreck, center, b.position, Random.Range(2f, 4.5f), Random.Range(3f, 6f));
+                T26LoosePart.Launch(b.gameObject, vel, groundY, halfHeight, false, life);
+            }
             int plates = Random.Range(2, 5);
             for (int i = 0; i < plates; i++)
                 Throw(Block("Plate", PrimitiveType.Cube, Random.value < 0.6f ? olive : rust,
                             new Vector3(Random.Range(0.2f, 0.45f), 0.04f, Random.Range(0.15f, 0.35f)) * k), wreck, center, k, groundY, 0.02f * k, life);
-            if (hasBoxAndPipes) Throw(Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
+            if (variant >= 2) Throw(   // выхлопные трубы есть у БТ-5 и БТ-7
+                Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
 
             // заклёпки и болты - мелочь, долго не лежит
             int rivets = ammoBlow ? 34 : 20;
