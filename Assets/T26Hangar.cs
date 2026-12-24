@@ -589,7 +589,8 @@ public class T26Hangar : MonoBehaviour
                 Color lc = Researched(n.id) ? orange : (Researched(pn.id) ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.2f));
                 Fill(new Rect(a.center.x - 1.5f, b.yMax, 3f, a.y - b.yMax), lc);
             }
-            Outlined(new Rect(tx0, ty0 - h * 0.005f, nw, h * 0.035f), "СТУПЕНЬ I", small, new Color(1f, 1f, 1f, 0.55f));
+            Outlined(new Rect(tx0, (NodeY(1) + NodeY(2) + nh) * 0.5f - h * 0.0175f, nw, h * 0.035f), "СТУПЕНЬ I",   // слева, между БТ-2 и БТ-5
+                small, new Color(1f, 1f, 1f, 0.55f));
         }
 
         // танки
