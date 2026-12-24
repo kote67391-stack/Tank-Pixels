@@ -1,0 +1,224 @@
+// ============================================================================
+//  T26Parts.cs - что отлетает от танка при взрыве: часть колёс, звенья гусениц,
+//  топливные баки, ящики, листы и заклёпки. Корпус, башня и пушка не отрываются.
+//  Вешать ничего не надо: вызывается из T26Health, когда появляется остов.
+// ============================================================================
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace T26Voxel
+{
+    public static class T26Parts
+    {
+        static Material olive, dark, steel, rust;
+
+        // model - копия танка на остове; life - сколько лежать обломкам (0 = навсегда)
+        public static void Scatter(Transform wreck, Transform model, float voxel, bool ammoBlow, float life)
+        {
+            if (!T26Settings.Chunks) return;
+            EnsureMats();
+            float k = voxel / 0.05f;
+            float groundY = wreck.position.y;
+            Vector3 center = wreck.position + Vector3.up * 1.1f * k;
+
+            // колёса: несколько штук, но не все
+            var wheels = new List<Transform>();
+            foreach (string name in new[] { "Right_Wheels", "Left_Wheels" })
+            {
+                Transform holder = model.Find(name);
+                if (holder != null) foreach (Transform w in holder) wheels.Add(w);
+            }
+            int count = Mathf.Min(wheels.Count / 2, ammoBlow ? Random.Range(3, 6) : Random.Range(1, 4));
+            for (int i = 0; i < count; i++)
+            {
+                int n = Random.Range(0, wheels.Count);
+                Transform w = wheels[n];
+                wheels.RemoveAt(n);
+                var mf = w.GetComponent<MeshFilter>();
+                float halfWidth = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.extents.x : 0.1f * k;
+                w.SetParent(wreck, true);
+                Vector3 vel = Away(wreck, center, w.position, Random.Range(2f, 4.5f), Random.Range(2.5f, 5.5f));
+                T26LoosePart.Launch(w.gameObject, vel, groundY, halfWidth, true, life);
+            }
+
+            // пара кусков гусеницы
+            foreach (string name in new[] { "Right_Track", "Left_Track" })
+            {
+                Transform holder = model.Find(name);
+                if (holder == null || holder.childCount < 10 || Random.value < 0.35f) continue;
+                int from = Random.Range(0, holder.childCount - 6), len = Random.Range(2, 6);
+                var links = new List<Transform>();
+                for (int i = from; i < from + len; i++) links.Add(holder.GetChild(i));
+                foreach (var l in links)
+                {
+                    l.SetParent(wreck, true);
+                    Vector3 vel = Away(wreck, center, l.position, Random.Range(1f, 3.5f), Random.Range(2f, 4.5f));
+                    T26LoosePart.Launch(l.gameObject, vel, groundY, 0.03f * k, false, life);
+                }
+            }
+
+            // топливные баки
+            int tanks = ammoBlow ? Random.Range(2, 4) : Random.Range(1, 3);
+            for (int i = 0; i < tanks; i++)
+                Throw(Barrel(k), wreck, center, k, groundY, 0.15f * k, life);
+
+            // ящик для инструмента, сорванные листы и труба
+            if (Random.value < 0.8f) Throw(Block("Box", PrimitiveType.Cube, olive, new Vector3(0.55f, 0.22f, 0.28f) * k), wreck, center, k, groundY, 0.11f * k, life);
+            int plates = Random.Range(2, 5);
+            for (int i = 0; i < plates; i++)
+                Throw(Block("Plate", PrimitiveType.Cube, Random.value < 0.6f ? olive : rust,
+                            new Vector3(Random.Range(0.2f, 0.45f), 0.04f, Random.Range(0.15f, 0.35f)) * k), wreck, center, k, groundY, 0.02f * k, life);
+            Throw(Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
+
+            // заклёпки и болты - мелочь, долго не лежит
+            int rivets = ammoBlow ? 34 : 20;
+            for (int i = 0; i < rivets; i++)
+            {
+                float s = Random.Range(0.035f, 0.07f) * k;
+                GameObject go = Block("Rivet", PrimitiveType.Cube, Random.value < 0.5f ? steel : dark, Vector3.one * s);
+                go.transform.position = center + Random.insideUnitSphere * 0.8f * k;
+                var d = go.AddComponent<T26Debris>();
+                d.size = s;
+                d.life = Random.Range(6f, 12f);
+                d.vel = new Vector3(Random.Range(-5f, 5f), Random.Range(3f, 8f), Random.Range(-5f, 5f));
+                d.spin = Random.onUnitSphere * Random.Range(300f, 800f);
+                T26Debris.Register(d);
+            }
+        }
+
+        // скорость "от танка в сторону и вверх"
+        static Vector3 Away(Transform wreck, Vector3 center, Vector3 from, float side, float up)
+        {
+            float sx = Vector3.Dot(from - center, wreck.right) >= 0f ? 1f : -1f;
+            return wreck.right * sx * side + wreck.forward * Random.Range(-1.8f, 1.8f) + Vector3.up * up;
+        }
+
+        static void Throw(GameObject go, Transform wreck, Vector3 center, float k, float groundY, float half, float life)
+        {
+            float sx = Random.value < 0.5f ? 1f : -1f;
+            go.transform.position = center + wreck.right * sx * Random.Range(0.6f, 1.1f) * k
+                                  + wreck.forward * Random.Range(-1.8f, 1.2f) * k + Vector3.up * Random.Range(0f, 0.4f) * k;
+            go.transform.rotation = wreck.rotation;
+            go.transform.SetParent(wreck, true);
+            Vector3 vel = Away(wreck, center, go.transform.position, Random.Range(2f, 5f), Random.Range(3f, 6.5f));
+            T26LoosePart.Launch(go, vel, groundY, half, false, life);
+        }
+
+        static GameObject Block(string name, PrimitiveType type, Material mat, Vector3 scale)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = "T26_" + name;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Object.Destroy(col);
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        // бак: лежачий цилиндр с двумя тёмными обручами
+        static GameObject Barrel(float k)
+        {
+            var root = new GameObject("T26_FuelTank");
+            GameObject body = Block("Body", PrimitiveType.Cylinder, olive, new Vector3(0.3f, 0.32f, 0.3f) * k);
+            body.transform.SetParent(root.transform, false);
+            body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                GameObject band = Block("Band", PrimitiveType.Cylinder, dark, new Vector3(0.32f, 0.025f, 0.32f) * k);
+                band.transform.SetParent(root.transform, false);
+                band.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                band.transform.localPosition = new Vector3(0f, 0f, i * 0.18f * k);
+            }
+            return root;
+        }
+
+        static void EnsureMats()
+        {
+            if (olive != null) return;
+            olive = Mat(new Color32(52, 58, 30, 255));
+            dark = Mat(new Color32(28, 28, 25, 255));
+            steel = Mat(new Color32(105, 108, 102, 255));
+            rust = Mat(new Color32(78, 52, 34, 255));
+        }
+
+        static Material Mat(Color c)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+            if (sh == null) sh = Shader.Find("Standard");
+            var m = new Material(sh);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
+            m.hideFlags = HideFlags.HideAndDontSave;
+            return m;
+        }
+    }
+
+    // оторванная деталь: летит кувыркаясь, отскакивает и ложится на землю плашмя
+    public class T26LoosePart : MonoBehaviour
+    {
+        Vector3 vel, spin;
+        float groundY, half, life, t;
+        bool wheel, landed;
+
+        // half - половина толщины лежащей детали; wheel - колесо ложится на бок
+        public static void Launch(GameObject go, Vector3 vel, float groundY, float half, bool wheel, float life)
+        {
+            var p = go.AddComponent<T26LoosePart>();
+            p.vel = vel;
+            p.groundY = groundY;
+            p.half = half;
+            p.wheel = wheel;
+            p.life = life;
+            p.spin = Random.onUnitSphere * Random.Range(150f, 500f);
+        }
+
+        static readonly RaycastHit[] buf = new RaycastHit[8];
+
+        // высота земли под деталью (танки и остовы не считаются)
+        static float Ground(Vector3 p, float fallback)
+        {
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.4f, Vector3.down, buf, 3.5f);
+            float best = float.MaxValue, y = fallback;
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = buf[i].collider;
+                if (c == null || c.isTrigger || buf[i].distance >= best) continue;
+                if (c.GetComponentInParent<T26Health>() != null || c.GetComponentInParent<T26Wreck>() != null) continue;
+                best = buf[i].distance;
+                y = buf[i].point.y;
+            }
+            return y;
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            t += dt;
+            if (life > 0f && t >= life) { Destroy(gameObject); return; }
+            if (landed) return;
+
+            vel += Physics.gravity * dt;
+            Vector3 pos = transform.position + vel * dt;
+            if (vel.y < 0f) groundY = Ground(pos, groundY);   // земля может быть неровной
+            if (vel.y < 0f && pos.y <= groundY + half)
+            {
+                pos.y = groundY + half;
+                if (vel.y < -2f)
+                {
+                    vel = new Vector3(vel.x * 0.55f, -vel.y * 0.3f, vel.z * 0.55f);   // подпрыгнула
+                    spin *= 0.5f;
+                }
+                else
+                {
+                    landed = true;
+                    float yaw = Random.Range(0f, 360f);
+                    transform.SetPositionAndRotation(pos, wheel ? Quaternion.Euler(0f, yaw, 90f) : Quaternion.Euler(0f, yaw, 0f));
+                    return;
+                }
+            }
+            transform.position = pos;
+            transform.Rotate(spin * dt, Space.Self);
+        }
+    }
+}
