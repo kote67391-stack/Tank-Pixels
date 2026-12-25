@@ -69,6 +69,49 @@ public class T26Hangar : MonoBehaviour
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
     public static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
+    // продажа и выкуп танков (стартовый Т-26 не продаётся)
+    static int BuyPrice(string id) { return id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : 0)); }
+    static int SellPrice(string id) { return BuyPrice(id) / 2; }
+    static bool Owned(string id) { return Researched(id) && PlayerPrefs.GetInt("T26sold_" + id, 0) == 0; }
+    string sellAsk;   // какой танк ждёт подтверждения продажи
+
+    // поставить танк в ангар и взять в бой
+    void ChooseTank(int variant)
+    {
+        PlayerPrefs.SetInt("T26sel", variant);
+        PlayerPrefs.Save();
+        if (tank != null) { tank.SetVariant(variant); SetLayer(tank.gameObject); Paint(tank, Camo); }   // новая модель должна попасть на слой ангара
+    }
+
+    // лента слотов с танками слева от кнопки исследований; возвращает занятую область
+    Rect DrawSlots(Rect fk, float h, Color orange, Event ev)
+    {
+        var mine = new System.Collections.Generic.List<TNode>();
+        foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
+        float sw = h * 0.20f, gap = 10f;
+        float total = mine.Count * sw + (mine.Count - 1) * gap;
+        Rect area = new Rect(fk.x - 18f - total, fk.y, total, fk.height);
+        var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
+        var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
+        for (int i = 0; i < mine.Count; i++)
+        {
+            TNode n = mine[i];
+            int v = PlayableVariant(n.id);
+            Rect r = new Rect(area.x + i * (sw + gap), area.y, sw, area.height);
+            bool sel = Selected == v, over = r.Contains(ev.mousePosition);
+            if (ev.type == EventType.Repaint)
+            {
+                Fill(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), new Color(0f, 0f, 0f, 0.6f));
+                Fill(r, sel ? new Color(0.45f, 0.29f, 0.09f, 0.95f) : over ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.92f));
+                if (sel) Fill(new Rect(r.x, r.yMax - 4f, r.width, 4f), orange);
+                Outlined(new Rect(r.x, r.y + r.height * 0.14f, r.width, r.height * 0.45f), n.name, ns, Color.white);
+                Outlined(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.24f), n.type, ts, sel ? orange : new Color(1f, 1f, 1f, 0.6f));
+            }
+            if (ev.type == EventType.MouseDown && ev.button == 0 && over) { ev.Use(); if (!sel) ChooseTank(v); }
+        }
+        return area;
+    }
+
     public static int Credits { get { return PlayerPrefs.GetInt("T26cr", 0); } set { PlayerPrefs.SetInt("T26cr", value); PlayerPrefs.Save(); } }
     // свободный опыт: копится в боях, тратится на исследования наравне с обычным опытом
     public static int FreeXp { get { return PlayerPrefs.GetInt("T26fxp", 0); } set { PlayerPrefs.SetInt("T26fxp", value); PlayerPrefs.Save(); } }
@@ -621,7 +664,7 @@ public class T26Hangar : MonoBehaviour
                 float al = (done || avail) ? 1f : 0.45f;
                 Outlined(new Rect(r.x + 10f, r.y + 4f, r.width - 20f, r.height * 0.42f), n.name, mid, new Color(1f, 1f, 1f, al));
                 Outlined(new Rect(r.x + 10f, r.y + r.height * 0.44f, r.width - 20f, r.height * 0.28f), n.type, small, new Color(1f, 1f, 1f, 0.7f * al));
-                string st = done ? "ИЗУЧЕН" : avail ? n.cost + " ОПЫТА" : "ЗАБЛОКИРОВАН";
+                string st = done ? (Owned(n.id) ? "ИЗУЧЕН" : "ПРОДАН") : avail ? n.cost + " ОПЫТА" : "ЗАБЛОКИРОВАН";
                 Color sc = done ? new Color(0.55f, 0.95f, 0.45f) : avail ? orange : new Color(1f, 1f, 1f, 0.4f);
                 Outlined(new Rect(r.x + 10f, r.y + r.height * 0.70f, r.width - 20f, r.height * 0.28f), st, small, sc);
             }
@@ -635,7 +678,7 @@ public class T26Hangar : MonoBehaviour
         bool savail = !sdone && sn.parent != null && Researched(sn.parent);
         // высота таблички по содержимому: без пустого места между описанием и кнопкой
         var ds = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft };
-        string note = PlayableVariant(sn.id) >= 0 ? (sdone ? "Доступен в бою" : "После изучения можно взять в бой") : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
+        string note = PlayableVariant(sn.id) >= 0 ? (!sdone ? "После изучения можно взять в бой" : Owned(sn.id) ? "Есть в ангаре" : "Продан. Можно купить снова.") : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
         float descY = h * 0.15f + 18f, descH = ds.CalcHeight(new GUIContent(sn.desc), iw - 40f);
         float noteY = descY + descH + h * 0.018f, noteH = ds.CalcHeight(new GUIContent(note), iw - 40f);
         float btnY = noteY + noteH + h * 0.018f;
@@ -651,14 +694,34 @@ public class T26Hangar : MonoBehaviour
         }
         Rect rb = new Rect(panel.x + 20f, panel.y + btnY, iw - 40f, h * 0.075f);
         int pv = PlayableVariant(sn.id);
-        if (sdone && pv >= 0)
+        if (sellAsk != sn.id) sellAsk = null;
+        if (sdone && pv >= 0 && sn.parent == null)
         {
-            bool chosen = Selected == pv;
-            if (Btn(rb, chosen ? "ВЫБРАН" : "ВЫБРАТЬ ТАНК", !chosen, chosen, orange, mid))
+            Btn(rb, "СТАРТОВЫЙ ТАНК", false, false, orange, mid);
+        }
+        else if (sdone && pv >= 0 && Owned(sn.id))
+        {
+            bool asked = sellAsk == sn.id;
+            if (Btn(rb, (asked ? "ТОЧНО ПРОДАТЬ?  +" : "ПРОДАТЬ  +") + SellPrice(sn.id), true, asked, orange, mid))
             {
-                PlayerPrefs.SetInt("T26sel", pv);
+                if (!asked) sellAsk = sn.id;      // продаём только со второго нажатия
+                else
+                {
+                    sellAsk = null;
+                    PlayerPrefs.SetInt("T26sold_" + sn.id, 1);
+                    Credits = Credits + SellPrice(sn.id);
+                    if (Selected == pv) ChooseTank(0);   // проданный танк стоял в ангаре - ставим Т-26
+                }
+            }
+        }
+        else if (sdone && pv >= 0)
+        {
+            bool can = Credits >= BuyPrice(sn.id);
+            if (Btn(rb, can ? "КУПИТЬ  (" + BuyPrice(sn.id) + ")" : "НЕ ХВАТАЕТ КРЕДИТОВ", can, true, orange, mid))
+            {
+                Credits = Credits - BuyPrice(sn.id);
+                PlayerPrefs.SetInt("T26sold_" + sn.id, 0);
                 PlayerPrefs.Save();
-                if (tank != null) { tank.SetVariant(pv); SetLayer(tank.gameObject); Paint(tank, Camo); }   // новая модель должна попасть на слой ангара
             }
         }
         else if (sdone)
@@ -808,7 +871,8 @@ public class T26Hangar : MonoBehaviour
                     float pw = w * 0.26f, ih = h * 0.11f;
                     Rect mp = new Rect(mb.xMax - pw, mb.yMax + 10f, pw, ih * 2f + 18f);
                     T26Settings.Draw();   // кнопка НАСТРОЙКИ слева вверху
-                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, mb };
+                    Rect slots = DrawSlots(fk, h, orange, ev);
+                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, slots };
                     if (ev.type == EventType.Repaint)
                     {
                         bool over = go.Contains(ev.mousePosition);
