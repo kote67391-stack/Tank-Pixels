@@ -1538,9 +1538,11 @@ namespace T26Voxel
             float a = Mathf.Clamp01((hitUntil - Time.time) / 0.4f);
             Rect r = new Rect(Screen.width * 0.5f - 300f, Screen.height * 0.28f, 600f, 44f);
             msgStyle.normal.textColor = new Color(0f, 0f, 0f, 0.7f * a);
+            msgStyle.hover.textColor = new Color(0f, 0f, 0f, 0.7f * a);
             GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), hitMsg, msgStyle);
             Color c = hitCol; c.a = a;
             msgStyle.normal.textColor = c;
+            msgStyle.hover.textColor = c;
             GUI.Label(r, hitMsg, msgStyle);
         }
 
@@ -2139,10 +2141,12 @@ namespace T26Voxel
                 Border(r, 2f, bc);
 
                 panelStyle.normal.textColor = tx;
+                panelStyle.hover.textColor = tx;
                 GUI.Label(new Rect(r.x, r.y + 38f, r.width, 12f), CellNames[i], panelStyle);
 
                 // номер клавиши ремонта в углу ячейки
                 numStyle.normal.textColor = tx;
+                numStyle.hover.textColor = tx;
                 GUI.Label(new Rect(r.x + 3f, r.y + 2f, 14f, 12f), (i + 1).ToString(), numStyle);
 
                 // полоска прогресса ремонта снизу ячейки
@@ -2155,11 +2159,13 @@ namespace T26Voxel
             if (ammoDamaged && blink)
             {
                 warnStyle.normal.textColor = new Color(1f, 0.35f, 0.25f);
+                warnStyle.hover.textColor = new Color(1f, 0.35f, 0.25f);
                 GUI.Label(new Rect(PanelX, hy - 26f, 700f, 24f), "БОЕУКЛАДКА ПОВРЕЖДЕНА! Чини, иначе взорвёшься", warnStyle);
             }
             if (repairMode)
             {
                 warnStyle.normal.textColor = new Color(0.6f, 0.9f, 1f);
+                warnStyle.hover.textColor = new Color(0.6f, 0.9f, 1f);
                 string hint;
                 if (repairTarget >= 0)
                     hint = repairBlocked ? "Ремонт: стой на месте!" : "Ремонт...";
@@ -2170,6 +2176,7 @@ namespace T26Voxel
             else if (AnyBroken)
             {
                 warnStyle.normal.textColor = new Color(0.8f, 0.85f, 0.9f);
+                warnStyle.hover.textColor = new Color(0.8f, 0.85f, 0.9f);
                 GUI.Label(new Rect(PanelX, hy, 700f, 24f), "R - ремонт", warnStyle);
             }
         }
@@ -2189,8 +2196,10 @@ namespace T26Voxel
             string t = noRespawn ? "ВАШ ТАНК УНИЧТОЖЕН" : "ВОЗРОЖДЕНИЕ: " + Mathf.Max(1, Mathf.CeilToInt(RespawnLeft));
             Rect r = new Rect(Screen.width * 0.5f - 400f, Screen.height * 0.07f, 800f, 70f);
             respawnStyle.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
+            respawnStyle.hover.textColor = new Color(0f, 0f, 0f, 0.75f);
             GUI.Label(new Rect(r.x + 3f, r.y + 3f, r.width, r.height), t, respawnStyle);
             respawnStyle.normal.textColor = new Color(1f, 0.85f, 0.3f);
+            respawnStyle.hover.textColor = new Color(1f, 0.85f, 0.3f);
             GUI.Label(r, t, respawnStyle);
         }
 
@@ -2206,6 +2215,7 @@ namespace T26Voxel
                     hudStyle.fontSize = 18;
                     hudStyle.fontStyle = FontStyle.Bold;
                     hudStyle.normal.textColor = Color.white;
+                    hudStyle.hover.textColor = Color.white;
                 }
                 if (Spectating) { DrawRespawnHud(); return; }
                 float x = 20f, y = Screen.height - 40f;

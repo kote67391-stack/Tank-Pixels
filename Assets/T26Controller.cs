@@ -575,8 +575,10 @@ public class T26Controller : MonoBehaviour
         string t = string.IsNullOrEmpty(specLabel) ? "НЕТ ЦЕЛЕЙ" : "НАБЛЮДЕНИЕ: " + specLabel + "   (ЛКМ / ПКМ - сменить цель)";
         Rect r = new Rect(Screen.width * 0.5f - 400f, Screen.height - 70f, 800f, 36f);
         specStyle.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
+        specStyle.hover.textColor = new Color(0f, 0f, 0f, 0.75f);
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), t, specStyle);
         specStyle.normal.textColor = Color.white;
+        specStyle.hover.textColor = Color.white;
         GUI.Label(r, t, specStyle);
     }
 
@@ -663,8 +665,10 @@ public class T26Controller : MonoBehaviour
         string txt = scopeDist > 0.5f ? "ДИСТАНЦИЯ: " + Mathf.RoundToInt(scopeDist) + " м" : "ДИСТАНЦИЯ: --";
         Rect rr = new Rect(w - 300f, h - 60f, 260f, 26f);
         st.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+        st.hover.textColor = new Color(0f, 0f, 0f, 0.8f);
         GUI.Label(new Rect(rr.x + 1f, rr.y + 1f, rr.width, rr.height), txt, st);
         st.normal.textColor = new Color(1f, 1f, 1f, 0.95f);
+        st.hover.textColor = new Color(1f, 1f, 1f, 0.95f);
         GUI.Label(rr, txt, st);
         GUI.color = Color.white;
     }

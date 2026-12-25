@@ -169,6 +169,7 @@ public class T26BotSpawner : MonoBehaviour
         GUI.color = Color.white;
         hudStyle.alignment = TextAnchor.MiddleCenter;
         hudStyle.normal.textColor = Color.white;
+        hudStyle.hover.textColor = Color.white;
         GUI.Label(r, "ПОЛИГОН    Backspace - в ангар", hudStyle);
     }
 
@@ -366,12 +367,15 @@ public class T26BotSpawner : MonoBehaviour
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = Color.white;
         hudStyle.normal.textColor = new Color(0.55f, 0.8f, 1f);
+        hudStyle.hover.textColor = new Color(0.55f, 0.8f, 1f);
         hudStyle.alignment = TextAnchor.MiddleLeft;
         GUI.Label(new Rect(r.x + 10f, r.y, w * 0.5f - 20f, h), "СОЮЗНИКИ  " + Alive(0), hudStyle);
         hudStyle.normal.textColor = new Color(1f, 0.45f, 0.4f);
+        hudStyle.hover.textColor = new Color(1f, 0.45f, 0.4f);
         hudStyle.alignment = TextAnchor.MiddleRight;
         GUI.Label(new Rect(r.x + w * 0.5f + 20f, r.y, w * 0.5f - 30f, h), Alive(1) + "  ВРАГИ", hudStyle);
         hudStyle.normal.textColor = Color.white;
+        hudStyle.hover.textColor = Color.white;
         hudStyle.alignment = TextAnchor.MiddleCenter;
         GUI.Label(r, ":", hudStyle);
     }
@@ -380,10 +384,13 @@ public class T26BotSpawner : MonoBehaviour
     {
         Color old = st.normal.textColor;
         st.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+        st.hover.textColor = new Color(0f, 0f, 0f, 0.8f);
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
         st.normal.textColor = col;
+        st.hover.textColor = col;
         GUI.Label(r, text, st);
         st.normal.textColor = old;
+        st.hover.textColor = old;
     }
 
     void DrawResult()

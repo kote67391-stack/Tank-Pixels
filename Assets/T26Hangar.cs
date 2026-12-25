@@ -487,10 +487,13 @@ public class T26Hangar : MonoBehaviour
     {
         Color old = st.normal.textColor;
         st.normal.textColor = new Color(0f, 0f, 0f, col.a * 0.8f);
+        st.hover.textColor = new Color(0f, 0f, 0f, col.a * 0.8f);
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
         st.normal.textColor = col;
+        st.hover.textColor = col;
         GUI.Label(r, text, st);
         st.normal.textColor = old;
+        st.hover.textColor = old;
     }
 
     void MakeStyles(float h)
@@ -565,7 +568,13 @@ public class T26Hangar : MonoBehaviour
             Outlined(new Rect(m, m * 0.4f, w, h * 0.12f), "ИССЛЕДОВАНИЯ", big, Color.white);
             Fill(new Rect(m, m * 0.4f + h * 0.115f, h * 0.30f, 3f), orange);
             var xs = new GUIStyle(mid) { alignment = TextAnchor.UpperRight };
-            Outlined(new Rect(w * 0.5f, m * 0.7f, w * 0.5f - m - w * 0.17f - m, h * 0.05f), "ОПЫТ: " + Xp + "     СВОБОДНЫЙ ОПЫТ: " + FreeXp + "     КРЕДИТЫ: " + Credits, xs, orange);
+            // валюта между заголовком и кнопкой НАЗАД; если не влезает, шрифт уменьшается (раньше обрезалось слева)
+            string money = "ОПЫТ: " + Xp + "     СВОБОДНЫЙ ОПЫТ: " + FreeXp + "     КРЕДИТЫ: " + Credits;
+            float mx0 = m + h * 0.66f, mx1 = w - w * 0.17f - m * 2f;
+            xs.fontSize = mid.fontSize;
+            float need = xs.CalcSize(new GUIContent(money)).x;
+            if (need > mx1 - mx0) xs.fontSize = Mathf.Max(8, Mathf.FloorToInt(mid.fontSize * (mx1 - mx0) / need));
+            Outlined(new Rect(mx0, m * 0.7f, mx1 - mx0, h * 0.05f), money, xs, orange);
         }
         Rect back = new Rect(w - w * 0.17f - m, m, w * 0.17f, h * 0.075f);
         if (Btn(back, "НАЗАД", true, false, orange, mid)) treeOpen = false;

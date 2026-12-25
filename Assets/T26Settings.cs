@@ -285,6 +285,7 @@ namespace T26Voxel
             if (st == null) st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             GUI.depth = -1100;
             st.normal.textColor = Color.white;
+            st.hover.textColor = Color.white;
             GUI.Label(new Rect(Screen.width - 130f, Screen.height - 24f, 120f, 22f), "FPS " + Mathf.RoundToInt(fps), st);
         }
     }

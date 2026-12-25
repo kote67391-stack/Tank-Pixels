@@ -144,9 +144,11 @@ namespace T26Voxel
                     if (a <= 0.01f) continue;
                     Rect r = new Rect(x, y + 3f + row * LineH, W, LineH);
                     lineStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f * a);
+                    lineStyle.hover.textColor = new Color(0f, 0f, 0f, 0.8f * a);
                     GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), m.text, lineStyle);
                     Color c = m.color; c.a = a;
                     lineStyle.normal.textColor = c;
+                    lineStyle.hover.textColor = c;
                     GUI.Label(r, m.text, lineStyle);
                 }
             }
