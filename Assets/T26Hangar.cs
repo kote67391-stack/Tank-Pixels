@@ -152,7 +152,11 @@ public class T26Hangar : MonoBehaviour
         };
         int count = rows.GetLength(0);
         float rh = h * 0.031f, head = h * 0.075f;
-        Rect box = new Rect(sb.x, sb.yMax + 12f, h * 0.40f, head + count * rh + 10f);
+        bool open = PlayerPrefs.GetInt("T26stats", 1) == 1;   // свёрнута ли табличка - запоминается
+        Rect box = new Rect(sb.x, sb.yMax + 12f, h * 0.40f, open ? head + count * rh + 10f : head + 6f);
+        // стрелочка в шапке: клик по шапке сворачивает и разворачивает
+        Rect top = new Rect(box.x, box.y, box.width, head);
+        bool over = top.Contains(ev.mousePosition);
         if (ev.type == EventType.Repaint)
         {
             Fill(box, new Color(0f, 0f, 0f, 0.6f));
@@ -160,14 +164,22 @@ public class T26Hangar : MonoBehaviour
             var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.016f) };
             var ls = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.018f) };
             var vs = new GUIStyle(mid) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(h * 0.019f) };
+            var arr = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.026f) };
+            Outlined(new Rect(box.xMax - head, box.y, head, head), open ? "▲" : "▼", arr, over ? orange : Color.white);
             Outlined(new Rect(box.x + 12f, box.y + 4f, box.width - 24f, head * 0.55f), node.name, ns, Color.white);
             Outlined(new Rect(box.x + 12f, box.y + head * 0.60f, box.width - 24f, head * 0.34f), node.type, ts, orange);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; open && i < count; i++)
             {
                 Rect r = new Rect(box.x + 12f, box.y + head + i * rh, box.width - 24f, rh);
                 Outlined(r, rows[i, 0], ls, new Color(1f, 1f, 1f, 0.75f));
                 Outlined(r, rows[i, 1], vs, Color.white);
             }
+        }
+        if (ev.type == EventType.MouseDown && ev.button == 0 && over)
+        {
+            ev.Use();
+            PlayerPrefs.SetInt("T26stats", open ? 0 : 1);
+            PlayerPrefs.Save();
         }
         return box;
     }
