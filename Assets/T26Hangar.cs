@@ -568,13 +568,12 @@ public class T26Hangar : MonoBehaviour
             Outlined(new Rect(m, m * 0.4f, w, h * 0.12f), "ИССЛЕДОВАНИЯ", big, Color.white);
             Fill(new Rect(m, m * 0.4f + h * 0.115f, h * 0.30f, 3f), orange);
             var xs = new GUIStyle(mid) { alignment = TextAnchor.UpperRight };
-            // валюта между заголовком и кнопкой НАЗАД; если не влезает, шрифт уменьшается (раньше обрезалось слева)
-            string money = "ОПЫТ: " + Xp + "     СВОБОДНЫЙ ОПЫТ: " + FreeXp + "     КРЕДИТЫ: " + Credits;
-            float mx0 = m + h * 0.66f, mx1 = w - w * 0.17f - m * 2f;
-            xs.fontSize = mid.fontSize;
-            float need = xs.CalcSize(new GUIContent(money)).x;
-            if (need > mx1 - mx0) xs.fontSize = Mathf.Max(8, Mathf.FloorToInt(mid.fontSize * (mx1 - mx0) / need));
-            Outlined(new Rect(mx0, m * 0.7f, mx1 - mx0, h * 0.05f), money, xs, orange);
+            // валюта столбиком слева от кнопки НАЗАД: кредиты, под ними опыт и свободный опыт
+            xs.fontSize = Mathf.RoundToInt(h * 0.024f);
+            float mx1 = w - w * 0.17f - m * 2f, lh = h * 0.033f;
+            string[] money = { "КРЕДИТЫ: " + Credits, "ОПЫТ: " + Xp, "СВОБОДНЫЙ ОПЫТ: " + FreeXp };
+            for (int mi = 0; mi < money.Length; mi++)
+                Outlined(new Rect(mx1 - h * 0.6f, m * 0.8f + mi * lh, h * 0.6f, lh), money[mi], xs, orange);
         }
         Rect back = new Rect(w - w * 0.17f - m, m, w * 0.17f, h * 0.075f);
         if (Btn(back, "НАЗАД", true, false, orange, mid)) treeOpen = false;
