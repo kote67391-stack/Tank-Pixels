@@ -1139,6 +1139,9 @@ namespace T26Voxel
         static readonly float[] ArmorT26 = { 15f, 15f, 15f, 10f, 15f, 10f };
         static readonly float[] ArmorBT2 = { 13f, 13f, 13f, 6f, 13f, 10f };
         static readonly float[] ArmorBT7 = { 20f, 15f, 13f, 10f, 15f, 10f };
+        // броня танка для ангара: {лоб, борт, корма, крыша, башня, крыша башни}, мм
+        public static float[] ArmorFor(int variant) { return variant == 3 ? ArmorBT7 : variant >= 1 ? ArmorBT2 : ArmorT26; }
+
         const float TrackPlate = 6f;   // траки - тонкий металл, не броня
         [Tooltip("Если снаряд попал под углом к нормали больше этого (градусов) - рикошет")]
         public float ricochetAngle = 70f;
@@ -1470,7 +1473,7 @@ namespace T26Voxel
         float ArmorAt(int module, Vector3 point, Vector3 normal)
         {
             if (module == ModTrack) return TrackPlate;
-            float[] t = tank != null && tank.variant == 3 ? ArmorBT7 : (tank != null && tank.variant >= 1) ? ArmorBT2 : ArmorT26;
+            float[] t = ArmorFor(tank != null ? tank.variant : 0);
             if (normal.y > 0.7f) return module == ModTurret ? t[5] : t[3];
             if (module == ModTurret) return t[4];
             Vector3 l = transform.InverseTransformPoint(point);

@@ -54,11 +54,11 @@ public class T26Hangar : MonoBehaviour
     {
         new TNode { id = "t26", name = "Т-26", type = "Лёгкий танк", parent = null, cost = 0, col = 0, row = 0.5f,
             desc = "Основа всего дерева. Надёжный лёгкий танк с пушкой 45 мм. Можно взять в бой с самого начала." },
-        new TNode { id = "bt2", name = "БТ-2", type = "Быстрый лёгкий танк", parent = "t26", cost = 600, col = 1, row = 0.5f,
+        new TNode { id = "bt2", name = "БТ-2", type = "Лёгкий танк", parent = "t26", cost = 600, col = 1, row = 0.5f,
             desc = "Колёсно-гусеничный скоростной танк с цилиндрической башней и скошенным лбом. Броня тоньше, чем у Т-26: 13 мм вместо 15 мм. Модули и ремонт те же." },
-        new TNode { id = "bt5", name = "БТ-5", type = "Быстрый лёгкий танк", parent = "bt2", cost = 900, col = 2, row = 0.5f,
+        new TNode { id = "bt5", name = "БТ-5", type = "Лёгкий танк", parent = "bt2", cost = 900, col = 2, row = 0.5f,
             desc = "Развитие БТ-2: большая цилиндрическая башня с длинной пушкой 45 мм и сплошные штампованные катки. Броня до 13 мм, высокая скорость. Модули и ремонт те же." },
-        new TNode { id = "bt7", name = "БТ-7", type = "Быстрый лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
+        new TNode { id = "bt7", name = "БТ-7", type = "Лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
             desc = "Вершина серии БТ: коническая башня, пушка 45 мм, скошенный нос. Лоб корпуса 20 мм, прочность 325. Модули и ремонт те же." },
     };
 
@@ -125,6 +125,51 @@ public class T26Hangar : MonoBehaviour
             if (ev.type == EventType.MouseDown && ev.button == 0 && over) { ev.Use(); if (!sel) ChooseTank(v); }
         }
         return back;
+    }
+
+    // характеристики выбранного танка (под кнопкой настроек); числа те же, что в бою
+    Rect DrawStats(float h, Color orange, Event ev)
+    {
+        Rect sb = T26Settings.ButtonRect;
+        int v = Selected;
+        TNode node = Nodes[0];
+        foreach (var n in Nodes) if (PlayableVariant(n.id) == v) node = n;
+        var pc = FindFirstObjectByType<T26Controller>(FindObjectsInactive.Include);
+        float reload = pc != null ? pc.reloadTime : 1.2f, damage = pc != null ? pc.shellDamage : 25f;
+        float pen = pc != null ? pc.shellPenetration : 60f, speed = pc != null ? pc.moveSpeed : 6f;
+        float[] a = T26Health.ArmorFor(v);
+        string[,] rows =
+        {
+            { "Прочность", T26Health.HpFor(v, 100f) + " HP" },
+            { "Броня корпуса", a[0] + " / " + a[1] + " / " + a[2] + " мм" },
+            { "Броня башни", a[4] + " мм" },
+            { "Орудие", v == 1 ? "37 мм Б-3" : "45 мм 20-К" },
+            { "Урон", damage.ToString("0") },
+            { "Пробитие", pen.ToString("0") + " мм" },
+            { "Скорость снаряда", T26Shell.MuzzleSpeed(v).ToString("0") + " м/с" },
+            { "Перезарядка", reload.ToString("0.0") + " с" },
+            { "Скорость хода", (speed * 3.6f).ToString("0") + " км/ч" },
+        };
+        int count = rows.GetLength(0);
+        float rh = h * 0.031f, head = h * 0.075f;
+        Rect box = new Rect(sb.x, sb.yMax + 12f, h * 0.40f, head + count * rh + 10f);
+        if (ev.type == EventType.Repaint)
+        {
+            Fill(box, new Color(0f, 0f, 0f, 0.6f));
+            var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.032f) };
+            var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.016f) };
+            var ls = new GUIStyle(small) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.RoundToInt(h * 0.018f) };
+            var vs = new GUIStyle(mid) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(h * 0.019f) };
+            Outlined(new Rect(box.x + 12f, box.y + 4f, box.width - 24f, head * 0.55f), node.name, ns, Color.white);
+            Outlined(new Rect(box.x + 12f, box.y + head * 0.60f, box.width - 24f, head * 0.34f), node.type, ts, orange);
+            for (int i = 0; i < count; i++)
+            {
+                Rect r = new Rect(box.x + 12f, box.y + head + i * rh, box.width - 24f, rh);
+                Outlined(r, rows[i, 0], ls, new Color(1f, 1f, 1f, 0.75f));
+                Outlined(r, rows[i, 1], vs, Color.white);
+            }
+        }
+        return box;
     }
 
     public static int Credits { get { return PlayerPrefs.GetInt("T26cr", 0); } set { PlayerPrefs.SetInt("T26cr", value); PlayerPrefs.Save(); } }
@@ -887,7 +932,8 @@ public class T26Hangar : MonoBehaviour
                     Rect mp = new Rect(mb.xMax - pw, mb.yMax + 10f, pw, ih * 2f + 18f);
                     T26Settings.Draw();   // кнопка НАСТРОЙКИ слева вверху
                     Rect slots = DrawSlots(fk, h, orange, ev);
-                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, slots };
+                    Rect stats = DrawStats(h, orange, ev);
+                    hit = new Rect[] { go, fk, mb, modesOpen ? mp : mb, T26Settings.ButtonRect, slots, stats };
                     if (ev.type == EventType.Repaint)
                     {
                         bool over = go.Contains(ev.mousePosition);
