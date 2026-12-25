@@ -631,21 +631,25 @@ public class T26Hangar : MonoBehaviour
         // информация о выбранном танке
         TNode sn = FindNode(treeSel) ?? Nodes[0];
         float iw = w - ix - m;
-        Rect panel = new Rect(ix, ty0 - h * 0.06f, iw, th + h * 0.08f);
         bool sdone = Researched(sn.id);
         bool savail = !sdone && sn.parent != null && Researched(sn.parent);
+        // высота таблички по содержимому: без пустого места между описанием и кнопкой
+        var ds = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft };
+        string note = PlayableVariant(sn.id) >= 0 ? (sdone ? "Доступен в бою" : "После изучения можно взять в бой") : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
+        float descY = h * 0.15f + 18f, descH = ds.CalcHeight(new GUIContent(sn.desc), iw - 40f);
+        float noteY = descY + descH + h * 0.018f, noteH = ds.CalcHeight(new GUIContent(note), iw - 40f);
+        float btnY = noteY + noteH + h * 0.018f;
+        Rect panel = new Rect(ix, ty0 - h * 0.06f, iw, btnY + h * 0.075f + 20f);
         if (ev.type == EventType.Repaint)
         {
             Fill(panel, new Color(0.08f, 0.09f, 0.1f, 0.95f));
             Fill(new Rect(panel.x, panel.y, 4f, panel.height), orange);
             Outlined(new Rect(panel.x + 20f, panel.y + 6f, iw - 30f, h * 0.12f), sn.name, big, Color.white);
             Outlined(new Rect(panel.x + 20f, panel.y + 14f + h * 0.095f, iw - 30f, h * 0.04f), sn.type, mid, orange);
-            var ds = new GUIStyle(small) { wordWrap = true, alignment = TextAnchor.UpperLeft };
-            Outlined(new Rect(panel.x + 20f, panel.y + h * 0.22f, iw - 40f, h * 0.30f), sn.desc, ds, new Color(1f, 1f, 1f, 0.85f));
-            string note = PlayableVariant(sn.id) >= 0 ? (sdone ? "Доступен в бою" : "После изучения можно взять в бой") : (sdone ? "Изучен. В бою этот танк появится позже." : "В бою этот танк появится позже.");
-            Outlined(new Rect(panel.x + 20f, panel.yMax - h * 0.215f, iw - 40f, h * 0.05f), note, ds, new Color(1f, 1f, 1f, 0.55f));
+            Outlined(new Rect(panel.x + 20f, panel.y + descY, iw - 40f, descH), sn.desc, ds, new Color(1f, 1f, 1f, 0.85f));
+            Outlined(new Rect(panel.x + 20f, panel.y + noteY, iw - 40f, noteH), note, ds, new Color(1f, 1f, 1f, 0.55f));
         }
-        Rect rb = new Rect(panel.x + 20f, panel.yMax - h * 0.13f, iw - 40f, h * 0.085f);
+        Rect rb = new Rect(panel.x + 20f, panel.y + btnY, iw - 40f, h * 0.075f);
         int pv = PlayableVariant(sn.id);
         if (sdone && pv >= 0)
         {
