@@ -1,16 +1,18 @@
 // Красный контур для врага под прицелом (см. T26Health.SetHighlight).
-// Рисует раздутую копию детали, видимую только изнутри (Cull Front), - получается обводка по силуэту.
+// Рисует раздутую копию детали (Cull Front), но только за пределами силуэта всего танка
+// (его заранее помечает T26OutlineMask), - внутри танка линий нет.
 Shader "Hidden/T26Outline"
 {
     Properties { _Color ("Color", Color) = (1, 0.1, 0.08, 1) }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "Queue"="Geometry+10" }
+        Tags { "RenderType"="Transparent" "Queue"="Transparent+11" }
         Pass
         {
             Cull Front
             ZWrite On
             ZTest LEqual
+            Stencil { Ref 1 ReadMask 1 WriteMask 1 Comp NotEqual }
 
             CGPROGRAM
             #pragma vertex vert

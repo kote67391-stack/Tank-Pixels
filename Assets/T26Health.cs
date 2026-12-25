@@ -1189,7 +1189,7 @@ namespace T26Voxel
 
         // красный контур вокруг танка, на который игрок навёл прицел.
         // Рисуется "вывернутой оболочкой": копия каждой детали, раздутая по сглаженным нормалям и видимая только изнутри.
-        static Material outlineMat;
+        static Material outlineMat, maskMat;
         static readonly Dictionary<Mesh, Mesh> smoothCache = new Dictionary<Mesh, Mesh>();
         readonly List<GameObject> hlObjs = new List<GameObject>();
         bool hlOn;
@@ -1230,12 +1230,26 @@ namespace T26Voxel
 
         static bool EnsureOutlineMat()
         {
-            if (outlineMat != null) return true;
-            Shader sh = Shader.Find("Hidden/T26Outline");
-            if (sh == null) return false;
+            if (outlineMat != null && maskMat != null) return true;
+            Shader sh = Shader.Find("Hidden/T26Outline"), mask = Shader.Find("Hidden/T26OutlineMask");
+            if (sh == null || mask == null) return false;
+            maskMat = new Material(mask);
+            maskMat.name = "T26_OutlineMaskMat";
             outlineMat = new Material(sh);
             outlineMat.name = "T26_OutlineMat";
             return true;
+        }
+
+        void AddOutlinePart(Transform parent, Mesh mesh, Material mat)
+        {
+            var go = new GameObject("T26_Outline");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            hlObjs.Add(go);
         }
 
         public void SetHighlight(bool on)
@@ -1248,21 +1262,16 @@ namespace T26Voxel
                 {
                     var mr = mf.GetComponent<MeshRenderer>();
                     if (mr == null || mf.sharedMesh == null || mr.forceRenderingOff || !mr.enabled) continue;
-                    var go = new GameObject("T26_Outline");
-                    go.transform.SetParent(mf.transform, false);
-                    go.AddComponent<MeshFilter>().sharedMesh = SmoothCopy(mf.sharedMesh);
-                    var r = go.AddComponent<MeshRenderer>();
-                    r.sharedMaterial = outlineMat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                    hlObjs.Add(go);
+                    AddOutlinePart(mf.transform, mf.sharedMesh, maskMat);                   // силуэт
+                    AddOutlinePart(mf.transform, SmoothCopy(mf.sharedMesh), outlineMat);    // контур снаружи силуэта
                 }
                 hlOn = true;
             }
             else
             {
                 hlOn = false;
-                for (int i = 0; i < hlObjs.Count; i++) if (hlObjs[i] != null) Destroy(hlObjs[i]);
+                // сразу отцепляем: иначе контур может скопироваться на остов
+                for (int i = 0; i < hlObjs.Count; i++) if (hlObjs[i] != null) { hlObjs[i].transform.SetParent(null); hlObjs[i].SetActive(false); Destroy(hlObjs[i]); }
                 hlObjs.Clear();
             }
         }
@@ -1816,6 +1825,7 @@ namespace T26Voxel
         // копия внешнего вида танка, обгоревшая, горит несколько секунд
         void SpawnWreck(bool forceBlow)
         {
+            SetHighlight(false);   // красный контур не должен переехать на остов
             Transform model = transform.Find("T26_Model");
             if (model == null) return;
             float vs = tank != null ? tank.voxelSize : 0.05f;
