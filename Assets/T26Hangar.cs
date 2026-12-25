@@ -89,16 +89,13 @@ public class T26Hangar : MonoBehaviour
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
-        float gap = 10f, pad = 10f;
-        float left = T26Settings.ButtonRect.x;   // левый край ленты - как у кнопки настроек
-        float sw = Mathf.Min(h * 0.20f, (fk.x - 18f - left - pad * 2f - (SlotCount - 1) * gap) / SlotCount);
-        Rect back = new Rect(left, fk.y - pad, SlotCount * sw + (SlotCount - 1) * gap + pad * 2f, fk.height + pad * 2f);
-        Rect area = new Rect(back.x + pad, fk.y, back.width - pad * 2f, fk.height);
-        if (ev.type == EventType.Repaint)
-        {
-            Fill(back, new Color(0f, 0f, 0f, 0.6f));
-            Fill(new Rect(back.x, back.y, back.width, 3f), orange);
-        }
+        float gap = 10f, edge = 8f;
+        float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
+        // фон тянется до самой кнопки исследований и по высоте совпадает с ней (с её тёмной рамкой)
+        Rect back = new Rect(left, fk.y - 3f, fk.x - 3f - left, fk.height + 6f);
+        float sw = Mathf.Min(h * 0.20f, (back.width - edge - (SlotCount - 1) * gap) / SlotCount);
+        Rect area = new Rect(back.x + 3f, fk.y + 5f, back.width - 3f, fk.height - 10f);   // 3 - рамка слота, чтобы не вылезать левее
+        if (ev.type == EventType.Repaint) Fill(back, new Color(0f, 0f, 0f, 0.6f));
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
         var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
         for (int i = 0; i < SlotCount; i++)
