@@ -999,6 +999,17 @@ namespace T26Voxel
         }
     }
 
+    // ------------------------------------------------------------------ характеристики танков, близкие к настоящим
+    // Порядок: 0 = Т-26 обр. 1933, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7
+    public static class T26Specs
+    {
+        // максимальная скорость на гусеницах по шоссе, км/ч
+        public static float SpeedKmh(int variant) { return variant == 0 ? 31f : 52f; }
+        public static float Speed(int variant) { return SpeedKmh(variant) / 3.6f; }   // м/с
+        // перезарядка, с: 45-мм 20-К до 12 выстр./мин, 37-мм Б-3 у БТ-2 около 10 выстр./мин
+        public static float Reload(int variant) { return variant == 1 ? 6f : 5f; }
+    }
+
     public static class T26Drive
     {
         // wantL/wantR - желаемая скорость левой/правой гусеницы (м/с).
@@ -2243,7 +2254,6 @@ namespace T26Voxel
     public class T26Bot : MonoBehaviour
     {
         [Header("Движение")]
-        public float moveSpeed = 4.5f;
         public float turnSpeed = 60f;
         public float turretTurnSpeed = 70f;
 
@@ -2252,7 +2262,6 @@ namespace T26Voxel
         public float attackRange = 50f;
         public float preferredDistance = 25f;
         public float minDistance = 12f;
-        public float reloadTime = 3f;
         [Tooltip("Насколько точно должна быть наведена башня, чтобы бот выстрелил (градусы)")]
         public float aimToleranceDeg = 5f;
         [Tooltip("Разброс снарядов в градусах (больше = мажет чаще)")]
@@ -2379,7 +2388,7 @@ namespace T26Voxel
             float angle = Vector3.SignedAngle(transform.forward, heading, Vector3.up);
             float steer = Mathf.Clamp(angle / 25f, -1f, 1f);
             float align = Mathf.Clamp01(1f - Mathf.Abs(angle) / 100f);
-            float desired = throttle * moveSpeed * (throttle > 0f ? Mathf.Max(0.15f, align) : 1f);
+            float desired = throttle * T26Specs.Speed(tank.variant) * (throttle > 0f ? Mathf.Max(0.15f, align) : 1f);
 
             // препятствие впереди (или сзади, если пятимся) - объезжаем
             Vector3 look = transform.forward * (desired >= 0f ? 1f : -1f);
@@ -2431,7 +2440,7 @@ namespace T26Voxel
                 if (first != null && first.GetComponentInParent<T26Health>() != target) return;
             }
 
-            nextShot = Time.time + reloadTime * Random.Range(0.8f, 1.3f) * (me != null ? me.ReloadMul : 1f);
+            nextShot = Time.time + T26Specs.Reload(tank.variant) * Random.Range(1f, 1.2f) * (me != null ? me.ReloadMul : 1f);
             aimHeight = Random.Range(0.5f, 1.8f);   // в следующий раз целимся в другое место (гусеницы, корпус, башня)
             T26Shell.Fire(tank, gameObject, shellDamage, spreadDeg, null, shellPenetration);
         }

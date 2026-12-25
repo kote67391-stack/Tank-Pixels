@@ -135,8 +135,8 @@ public class T26Hangar : MonoBehaviour
         TNode node = Nodes[0];
         foreach (var n in Nodes) if (PlayableVariant(n.id) == v) node = n;
         var pc = FindFirstObjectByType<T26Controller>(FindObjectsInactive.Include);
-        float reload = pc != null ? pc.reloadTime : 1.2f, damage = pc != null ? pc.shellDamage : 25f;
-        float pen = pc != null ? pc.shellPenetration : 60f, speed = pc != null ? pc.moveSpeed : 6f;
+        float reload = T26Specs.Reload(v), damage = pc != null ? pc.shellDamage : 25f;
+        float pen = pc != null ? pc.shellPenetration : 60f;
         float[] a = T26Health.ArmorFor(v);
         string[,] rows =
         {
@@ -148,7 +148,7 @@ public class T26Hangar : MonoBehaviour
             { "Пробитие", pen.ToString("0") + " мм" },
             { "Скорость снаряда", T26Shell.MuzzleSpeed(v).ToString("0") + " м/с" },
             { "Перезарядка", reload.ToString("0.0") + " с" },
-            { "Скорость хода", (speed * 3.6f).ToString("0") + " км/ч" },
+            { "Скорость хода", T26Specs.SpeedKmh(v).ToString("0") + " км/ч" },
         };
         int count = rows.GetLength(0);
         float rh = h * 0.031f, head = h * 0.075f;

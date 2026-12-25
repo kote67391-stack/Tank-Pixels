@@ -27,14 +27,12 @@ using UnityEngine.InputSystem;
 public class T26Controller : MonoBehaviour
 {
     [Header("Движение")]
-    public float moveSpeed = 6f;
     public float turnSpeed = 70f;
     public float acceleration = 8f;
 
     [Header("Башня и стрельба")]
     [Tooltip("Скорость поворота башни, градусов в секунду (у настоящего Т-26 башня ручная, около 20-25)")]
     public float turretTraverseSpeed = 24f;
-    public float reloadTime = 1.2f;
     public float shellDamage = 25f;
     [Tooltip("Пробитие снаряда игрока, мм (у ботов по умолчанию 50)")]
     public float shellPenetration = 60f;
@@ -252,7 +250,7 @@ public class T26Controller : MonoBehaviour
         float yaw = tank.Turret.eulerAngles.y;
         float turret = Mathf.Clamp01(Mathf.Abs(Mathf.DeltaAngle(lastTurretYaw, yaw)) / dt / Mathf.Max(1f, turretTraverseSpeed));
         lastTurretYaw = yaw;
-        float move = Mathf.Clamp01((Mathf.Abs(trackL) + Mathf.Abs(trackR)) * 0.5f / Mathf.Max(0.1f, moveSpeed));
+        float move = Mathf.Clamp01((Mathf.Abs(trackL) + Mathf.Abs(trackR)) * 0.5f / T26Specs.Speed(tank.variant));
         float target = Mathf.Min(maxSpread, minSpread + moveSpread * move + turretSpread * turret);
         float speed = target > spread ? 6f : aimSpeed;   // расходится быстро, сводится плавно
         spread = Mathf.Lerp(spread, target, 1f - Mathf.Exp(-speed * dt));
@@ -465,6 +463,7 @@ public class T26Controller : MonoBehaviour
         // корпус
         float half = tank.TrackHalfWidth;
         float turnMps = inH * turnSpeed * Mathf.Deg2Rad * half;
+        float moveSpeed = T26Specs.Speed(tank.variant);   // как у настоящего танка
         T26Drive.Step(transform, ref trackL, ref trackR, inV * moveSpeed + turnMps, inV * moveSpeed - turnMps, acceleration, half, dt, hp);
 
         // ремонт выбранного модуля идёт, только пока танк стоит на месте
@@ -509,7 +508,7 @@ public class T26Controller : MonoBehaviour
         // выстрел (клик по панели модулей не стреляет, а выбирает модуль)
         if (captured && !justCaptured && !overPanel && inFire && Time.time >= nextShot && !hp.gunBroken)
         {
-            nextShot = Time.time + reloadTime * hp.ReloadMul;
+            nextShot = Time.time + T26Specs.Reload(tank.variant) * hp.ReloadMul;
             Shoot();
         }
     }
