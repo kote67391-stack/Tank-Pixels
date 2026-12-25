@@ -71,7 +71,7 @@ public class T26Hangar : MonoBehaviour
     public static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
     // продажа и выкуп танков (стартовый Т-26 не продаётся)
     static int BuyPrice(string id) { return id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : 0)); }
-    static int SellPrice(string id) { return BuyPrice(id) / 2; }
+    static int SellPrice(string id) { return BuyPrice(id) * 3 / 4; }   // возвращается 75% цены
     static bool Owned(string id) { return Researched(id) && PlayerPrefs.GetInt("T26sold_" + id, 0) == 0; }
     string sellAsk;   // какой танк ждёт подтверждения продажи
 
