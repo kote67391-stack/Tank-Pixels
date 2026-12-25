@@ -69,8 +69,8 @@ public class T26Hangar : MonoBehaviour
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
     public static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
-    // продажа и выкуп танков (стартовый Т-26 не продаётся)
-    static int BuyPrice(string id) { return id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : 0)); }
+    // продажа и выкуп танков (последний оставшийся танк продать нельзя)
+    static int BuyPrice(string id) { return id == "t26" ? 2000 : id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : 0)); }
     static int SellPrice(string id) { return BuyPrice(id) * 3 / 4; }   // возвращается 75% цены
     static bool Owned(string id) { return Researched(id) && PlayerPrefs.GetInt("T26sold_" + id, 0) == 0; }
     string sellAsk;   // какой танк ждёт подтверждения продажи
@@ -755,9 +755,11 @@ public class T26Hangar : MonoBehaviour
         Rect rb = new Rect(panel.x + 20f, panel.y + btnY, iw - 40f, h * 0.075f);
         int pv = PlayableVariant(sn.id);
         if (sellAsk != sn.id) sellAsk = null;
-        if (sdone && pv >= 0 && sn.parent == null)
+        int owned = 0;
+        foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) owned++;
+        if (sdone && pv >= 0 && Owned(sn.id) && owned <= 1)
         {
-            Btn(rb, "СТАРТОВЫЙ ТАНК", false, false, orange, mid);
+            Btn(rb, "ПОСЛЕДНИЙ ТАНК", false, false, orange, mid);   // без танка не в чем идти в бой
         }
         else if (sdone && pv >= 0 && Owned(sn.id))
         {
@@ -770,7 +772,9 @@ public class T26Hangar : MonoBehaviour
                     sellAsk = null;
                     PlayerPrefs.SetInt("T26sold_" + sn.id, 1);
                     Credits = Credits + SellPrice(sn.id);
-                    if (Selected == pv) ChooseTank(0);   // проданный танк стоял в ангаре - ставим Т-26
+                    if (Selected == pv)   // проданный танк стоял в ангаре - ставим первый из оставшихся
+                        foreach (var n in Nodes)
+                            if (PlayableVariant(n.id) >= 0 && Owned(n.id)) { ChooseTank(PlayableVariant(n.id)); break; }
                 }
             }
         }
