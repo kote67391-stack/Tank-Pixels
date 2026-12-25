@@ -83,15 +83,22 @@ public class T26Hangar : MonoBehaviour
         if (tank != null) { tank.SetVariant(variant); SetLayer(tank.gameObject); Paint(tank, Camo); }   // новая модель должна попасть на слой ангара
     }
 
-    // лента слотов с танками слева от кнопки исследований; возвращает занятую область
+    // лента слотов с танками на общем фоне: начинается слева вровень с кнопкой настроек; возвращает занятую область
     Rect DrawSlots(Rect fk, float h, Color orange, Event ev)
     {
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
-        float sw = h * 0.20f, gap = 10f;
         const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
-        float total = SlotCount * sw + (SlotCount - 1) * gap;
-        Rect area = new Rect(fk.x - 18f - total, fk.y, total, fk.height);
+        float gap = 10f, pad = 10f;
+        float left = T26Settings.ButtonRect.x;   // левый край ленты - как у кнопки настроек
+        float sw = Mathf.Min(h * 0.20f, (fk.x - 18f - left - pad * 2f - (SlotCount - 1) * gap) / SlotCount);
+        Rect back = new Rect(left, fk.y - pad, SlotCount * sw + (SlotCount - 1) * gap + pad * 2f, fk.height + pad * 2f);
+        Rect area = new Rect(back.x + pad, fk.y, back.width - pad * 2f, fk.height);
+        if (ev.type == EventType.Repaint)
+        {
+            Fill(back, new Color(0f, 0f, 0f, 0.6f));
+            Fill(new Rect(back.x, back.y, back.width, 3f), orange);
+        }
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
         var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
         for (int i = 0; i < SlotCount; i++)
@@ -120,7 +127,7 @@ public class T26Hangar : MonoBehaviour
             }
             if (ev.type == EventType.MouseDown && ev.button == 0 && over) { ev.Use(); if (!sel) ChooseTank(v); }
         }
-        return area;
+        return back;
     }
 
     public static int Credits { get { return PlayerPrefs.GetInt("T26cr", 0); } set { PlayerPrefs.SetInt("T26cr", value); PlayerPrefs.Save(); } }
