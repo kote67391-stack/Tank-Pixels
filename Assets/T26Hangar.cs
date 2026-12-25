@@ -89,14 +89,14 @@ public class T26Hangar : MonoBehaviour
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         float sw = h * 0.20f, gap = 10f;
-        const int SlotCount = 5;   // слотов всегда пять; танки занимают их справа налево, остальные пустые
+        const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
         float total = SlotCount * sw + (SlotCount - 1) * gap;
         Rect area = new Rect(fk.x - 18f - total, fk.y, total, fk.height);
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
         var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
         for (int i = 0; i < SlotCount; i++)
         {
-            Rect r = new Rect(area.xMax - sw - i * (sw + gap), area.y, sw, area.height);   // i = 0 - самый правый
+            Rect r = new Rect(area.x + i * (sw + gap), area.y, sw, area.height);   // i = 0 - самый левый
             if (i >= mine.Count)
             {
                 if (ev.type == EventType.Repaint)
