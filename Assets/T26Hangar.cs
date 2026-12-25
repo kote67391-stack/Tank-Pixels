@@ -89,15 +89,26 @@ public class T26Hangar : MonoBehaviour
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         float sw = h * 0.20f, gap = 10f;
-        float total = mine.Count * sw + (mine.Count - 1) * gap;
+        const int SlotCount = 5;   // слотов всегда пять; танки занимают их справа налево, остальные пустые
+        float total = SlotCount * sw + (SlotCount - 1) * gap;
         Rect area = new Rect(fk.x - 18f - total, fk.y, total, fk.height);
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
         var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
-        for (int i = 0; i < mine.Count; i++)
+        for (int i = 0; i < SlotCount; i++)
         {
+            Rect r = new Rect(area.xMax - sw - i * (sw + gap), area.y, sw, area.height);   // i = 0 - самый правый
+            if (i >= mine.Count)
+            {
+                if (ev.type == EventType.Repaint)
+                {
+                    Fill(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), new Color(0f, 0f, 0f, 0.4f));
+                    Fill(r, new Color(0.12f, 0.13f, 0.15f, 0.7f));
+                    Outlined(new Rect(r.x, r.y + r.height * 0.36f, r.width, r.height * 0.28f), "ПУСТО", ts, new Color(1f, 1f, 1f, 0.3f));
+                }
+                continue;
+            }
             TNode n = mine[i];
             int v = PlayableVariant(n.id);
-            Rect r = new Rect(area.x + i * (sw + gap), area.y, sw, area.height);
             bool sel = Selected == v, over = r.Contains(ev.mousePosition);
             if (ev.type == EventType.Repaint)
             {
