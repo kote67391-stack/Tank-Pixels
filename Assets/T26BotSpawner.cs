@@ -91,56 +91,56 @@ public class T26BotSpawner : MonoBehaviour
         SpawnTeams();
     }
 
-    // --------------------------------------------------------- подбор по рангам
-    // ранг танка: номер = variant (Т-26, БТ-2, БТ-5, БТ-7). Ступень I - ранги 1..4,
-    // танки ступени II получат ранги 5 и выше, и подбор сам начнёт учитывать их.
-    static readonly int[] Rank = { 1, 2, 3, 4 };
-
-    // как часто встречается танк в зависимости от разницы рангов с твоим
-    static float Weight(int diff)
-    {
-        switch (diff)
-        {
-            case 0: return 40f;    // такой же, как у тебя
-            case -1: return 45f;   // на ранг ниже - часто
-            case 1: return 25f;    // на ранг выше
-            case -2: return 15f;
-            case 2: return 8f;
-            default: return 0f;    // дальше не попадаются (Т-26 и БТ-7 не встречаются)
-        }
-    }
-
-    static int PickVariant(int playerRank, int skipRank)
-    {
-        float total = 0f;
-        for (int v = 0; v < Rank.Length; v++) if (Rank[v] != skipRank) total += Weight(Rank[v] - playerRank);
-        float roll = Random.value * total;
-        for (int v = 0; v < Rank.Length; v++)
-        {
-            float w = Rank[v] != skipRank ? Weight(Rank[v] - playerRank) : 0f;
-            roll -= w;
-            if (roll <= 0f && w > 0f) return v;
-        }
-        return T26Hangar.Selected;
-    }
+    // --------------------------------------------------------- подбор танков в бой
+    // уровень танка = variant: 0 Т-26, 1 БТ-2, 2 БТ-5, 3 БТ-7
+    const int TopTank = 3;
+    const float OneTankBattle = 0.25f;   // доля боёв, где все на одном танке
 
     // обе команды получают одинаковый набор танков (вместе с твоим), чтобы бой был честным
     void SpawnTeams()
     {
         int mine = T26Hangar.Selected;
-        // на БТ-2 и БТ-5 в одном бою бывает либо Т-26, либо БТ-7, но не оба сразу
-        int skipRank = 0;
-        if (Rank[mine] == 2) skipRank = Random.value < 0.7f ? 4 : 1;
-        if (Rank[mine] == 3) skipRank = Random.value < 0.7f ? 1 : 4;
+        // основной соперник: сосед по уровню, чаще тот, что ниже (на БТ-7 - это БТ-5)
+        int main = mine == 0 ? 1 : (mine == TopTank ? TopTank - 1 : (Random.value < 0.7f ? mine - 1 : mine + 1));
 
         var lineup = new List<int>();
-        for (int i = 0; i < teamSize; i++) lineup.Add(PickVariant(Rank[mine], skipRank));
-        if (lineup.Count > 0 && !lineup.Contains(mine)) lineup[Random.Range(0, lineup.Count)] = mine;
+        if (Random.value < OneTankBattle)
+        {
+            int only = Random.value < 0.5f ? main : mine;   // вся катка на одном танке
+            for (int i = 0; i < teamSize; i++) lineup.Add(only);
+        }
+        else
+        {
+            // Т-26 и БТ-7 в одном бою не встречаются
+            int skip = main == 0 || mine == 0 ? TopTank : (main == TopTank || mine == TopTank ? 0 : (Random.value < 0.5f ? 0 : TopTank));
+            for (int i = 0; i < teamSize; i++) lineup.Add(PickTank(mine, main, skip));
+            if (lineup.Count > 0 && !lineup.Contains(mine)) lineup[Random.Range(0, lineup.Count)] = mine;
+        }
 
         foreach (int v in lineup) Spawn(1, v);
 
-        lineup.Remove(mine);   // это место в твоей команде занимаешь ты
+        // одно место в твоей команде занимаешь ты
+        if (!lineup.Remove(mine) && lineup.Count > 0) lineup.RemoveAt(0);
         foreach (int v in lineup) Spawn(0, v);
+    }
+
+    // в основном основной соперник, потом такой же танк, как у тебя, остальные редко
+    static int PickTank(int mine, int main, int skip)
+    {
+        var w = new float[TopTank + 1];
+        float total = 0f;
+        for (int v = 0; v <= TopTank; v++)
+        {
+            w[v] = v == skip || Mathf.Abs(v - mine) > 2 ? 0f : (v == main ? 60f : (v == mine ? 30f : 8f));
+            total += w[v];
+        }
+        float roll = Random.value * total;
+        for (int v = 0; v <= TopTank; v++)
+        {
+            roll -= w[v];
+            if (roll <= 0f && w[v] > 0f) return v;
+        }
+        return main;
     }
 
     // --------------------------------------------------------- полигон
