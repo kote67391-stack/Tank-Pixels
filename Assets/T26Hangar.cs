@@ -88,6 +88,7 @@ public class T26Hangar : MonoBehaviour
     {
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
+        mine.Sort((x, y) => PlayableVariant(y.id).CompareTo(PlayableVariant(x.id)));   // слева самый крутой танк
         const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
         float gap = 10f, edge = 14f;
         float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
