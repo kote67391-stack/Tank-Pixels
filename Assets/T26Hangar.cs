@@ -84,8 +84,9 @@ public class T26Hangar : MonoBehaviour
     }
 
     // слоты: сначала пять, следующие покупаются за кредиты кнопкой с плюсиком
-    const int BaseSlots = 5, MaxSlots = 8, SlotPrice = 3000;
-    static int SlotsOwned { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26slots", BaseSlots), BaseSlots, MaxSlots); } }
+    const int BaseSlots = 5, SlotPrice = 3000;
+    static int SlotsOwned { get { return Mathf.Max(PlayerPrefs.GetInt("T26slots", BaseSlots), BaseSlots); } }
+    float slotScroll;   // на сколько пикселей пролистана лента
     bool slotAsk;   // первый клик по плюсику уже был - ждём подтверждения
 
     // лента слотов с танками на общем фоне: начинается слева вровень с кнопкой настроек; возвращает занятую область
@@ -95,19 +96,51 @@ public class T26Hangar : MonoBehaviour
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         mine.Sort((x, y) => PlayableVariant(y.id).CompareTo(PlayableVariant(x.id)));   // слева самый крутой танк
         int SlotCount = SlotsOwned;   // танки занимают слоты слева направо, остальные пустые
-        int boxes = SlotCount < MaxSlots ? SlotCount + 1 : SlotCount;   // плюс один - с плюсиком
+        int boxes = SlotCount + 1;   // плюс один - с плюсиком; слотов можно купить сколько угодно
         float gap = 10f, edge = 14f;
         float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
         // фон начинается чуть левее кнопки настроек и заканчивается перед кнопкой исследований (с зазором)
         Rect back = new Rect(left - 8f, fk.y - 11f, fk.x - 17f - (left - 8f), h - (fk.y - 11f));   // вниз - до самого края экрана
-        float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - (boxes - 1) * gap) / boxes);
-        Rect area = new Rect(left + 3f, fk.y, back.xMax - left - 3f, fk.height);   // слоты - от левой границы кнопки настроек (3 - рамка слота)
+        // размер слота постоянный (помещаются пять и плюсик), остальное листается
+        float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - BaseSlots * gap) / (BaseSlots + 1));
+        float content = boxes * sw + (boxes - 1) * gap;
+        Rect view = new Rect(left + 3f, fk.y, back.xMax - 8f - left - 3f, fk.height);   // слоты - от левой границы кнопки настроек (3 - рамка слота)
+        bool scroll = content > view.width + 1f;
+        float aw = h * 0.035f;
+        if (scroll) { view.x += aw + 6f; view.width -= 2f * (aw + 6f); }   // место под стрелки
+        float maxScroll = Mathf.Max(0f, content - view.width);
+        if (ev.type == EventType.ScrollWheel && back.Contains(ev.mousePosition))
+        {
+            float d = Mathf.Abs(ev.delta.x) > Mathf.Abs(ev.delta.y) ? ev.delta.x : ev.delta.y;
+            if (d != 0f) slotScroll += Mathf.Sign(d) * (sw + gap);
+            ev.Use();
+        }
+        slotScroll = Mathf.Clamp(slotScroll, 0f, maxScroll);
         if (ev.type == EventType.Repaint) Fill(back, new Color(0f, 0f, 0f, 0.6f));
+        if (scroll)
+        {
+            var ar = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.028f) };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Rect a = new Rect(side < 0 ? left : view.xMax + 6f, fk.y, aw, fk.height);
+                bool can = side < 0 ? slotScroll > 0.5f : slotScroll < maxScroll - 0.5f, on = a.Contains(ev.mousePosition);
+                if (ev.type == EventType.Repaint)
+                {
+                    Fill(a, on && can ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.16f, 0.17f, 0.19f, 0.92f));
+                    Outlined(a, side < 0 ? "◀" : "▶", ar, can ? (on ? orange : Color.white) : new Color(1f, 1f, 1f, 0.2f));
+                }
+                if (ev.type == EventType.MouseDown && ev.button == 0 && on) { ev.Use(); slotScroll = Mathf.Clamp(slotScroll + side * (sw + gap), 0f, maxScroll); }
+            }
+        }
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
         var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
+        // всё, что выехало за края ленты, обрезается; внутри группы координаты местные
+        Rect clip = new Rect(view.x - 3f, view.y - 3f, view.width + 6f, view.height + 6f);
+        GUI.BeginGroup(clip);
+        bool inView = new Rect(0f, 0f, clip.width, clip.height).Contains(ev.mousePosition);
         for (int i = 0; i < SlotCount; i++)
         {
-            Rect r = new Rect(area.x + i * (sw + gap), area.y, sw, area.height);   // i = 0 - самый левый
+            Rect r = new Rect(3f - slotScroll + i * (sw + gap), 3f, sw, view.height);   // i = 0 - самый левый
             if (i >= mine.Count)
             {
                 if (ev.type == EventType.Repaint)
@@ -120,7 +153,7 @@ public class T26Hangar : MonoBehaviour
             }
             TNode n = mine[i];
             int v = PlayableVariant(n.id);
-            bool sel = Selected == v, over = r.Contains(ev.mousePosition);
+            bool sel = Selected == v, over = inView && r.Contains(ev.mousePosition);
             if (ev.type == EventType.Repaint)
             {
                 Fill(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), new Color(0f, 0f, 0f, 0.6f));
@@ -131,13 +164,15 @@ public class T26Hangar : MonoBehaviour
             }
             if (ev.type == EventType.MouseDown && ev.button == 0 && over) { ev.Use(); if (!sel) ChooseTank(v); }
         }
-        if (SlotCount < MaxSlots) DrawBuySlot(new Rect(area.x + SlotCount * (sw + gap), area.y, sw, area.height), h, orange, ts, ev);
+        Rect plus = new Rect(3f - slotScroll + SlotCount * (sw + gap), 3f, sw, view.height);
+        DrawBuySlot(plus, inView && plus.Contains(ev.mousePosition), orange, ts, ev);
+        GUI.EndGroup();
         return back;
     }
 
-    void DrawBuySlot(Rect r, float h, Color orange, GUIStyle ts, Event ev)
+    void DrawBuySlot(Rect r, bool over, Color orange, GUIStyle ts, Event ev)
     {
-        bool over = r.Contains(ev.mousePosition), can = Credits >= SlotPrice;
+        bool can = Credits >= SlotPrice;
         if (!over) slotAsk = false;
         if (ev.type == EventType.Repaint)
         {
@@ -158,6 +193,7 @@ public class T26Hangar : MonoBehaviour
             if (!slotAsk) { slotAsk = true; return; }
             slotAsk = false;
             PlayerPrefs.SetInt("T26slots", SlotsOwned + 1);
+            slotScroll = float.MaxValue;   // докрутить ленту до нового плюсика
             Credits = Credits - SlotPrice;   // сеттер сразу сохраняет и слот, и кредиты
         }
     }
