@@ -120,6 +120,7 @@ public class T26Controller : MonoBehaviour
 
     // ввод за этот кадр
     float inV, inH, inCamKeys;
+    public static int EscUsedFrame = -1;   // кадр, в котором Esc уже потрачен (закрыл ремонт)
     bool inFire, inZoom, inOrbit, inEsc, inClick, inClickR, inRepairDown;
     readonly bool[] inNum = new bool[6];
     Vector2 inMouse, inLook;
@@ -410,6 +411,7 @@ public class T26Controller : MonoBehaviour
             hp.repairMode = false;
             hp.CancelRepair();
             inEsc = false;
+            EscUsedFrame = Time.frameCount;
         }
 
         // курсор: Esc отпускает, клик возвращает

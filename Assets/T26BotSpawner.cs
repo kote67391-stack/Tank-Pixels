@@ -146,17 +146,24 @@ public class T26BotSpawner : MonoBehaviour
             if (t.respawnAt < 0f) t.respawnAt = Time.time + TargetRespawn;
             else if (Time.time >= t.respawnAt) SpawnTarget(i);
         }
+    }
+
+    // LateUpdate: танк уже успел обработать Esc (например, закрыть ремонт)
+    void LateUpdate()
+    {
+        if (!setup || !range || T26Hangar.Active) return;
         if (ExitKey()) BackToHangar();
     }
 
     static bool ExitKey()
     {
-        if (T26Chat.Typing) return false;
+        // сначала Esc закрывает чат, настройки или ремонт, и только потом выводит с полигона
+        if (T26Chat.Typing || T26Settings.Open || T26Controller.EscUsedFrame == Time.frameCount) return false;
 #if ENABLE_INPUT_SYSTEM
         var k = UnityEngine.InputSystem.Keyboard.current;
-        return k != null && k.backspaceKey.wasPressedThisFrame;
+        return k != null && k.escapeKey.wasPressedThisFrame;
 #else
-        return Input.GetKeyDown(KeyCode.Backspace);
+        return Input.GetKeyDown(KeyCode.Escape);
 #endif
     }
 
@@ -170,7 +177,7 @@ public class T26BotSpawner : MonoBehaviour
         hudStyle.alignment = TextAnchor.MiddleCenter;
         hudStyle.normal.textColor = Color.white;
         hudStyle.hover.textColor = Color.white;
-        GUI.Label(r, "ПОЛИГОН    Backspace - в ангар", hudStyle);
+        GUI.Label(r, "ПОЛИГОН    Esc - в ангар", hudStyle);
     }
 
     void Update()
