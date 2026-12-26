@@ -83,18 +83,24 @@ public class T26Hangar : MonoBehaviour
         if (tank != null) { tank.SetVariant(variant); SetLayer(tank.gameObject); Paint(tank, Camo); }   // новая модель должна попасть на слой ангара
     }
 
+    // слоты: сначала пять, следующие покупаются за кредиты кнопкой с плюсиком
+    const int BaseSlots = 5, MaxSlots = 8, SlotPrice = 3000;
+    static int SlotsOwned { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26slots", BaseSlots), BaseSlots, MaxSlots); } }
+    bool slotAsk;   // первый клик по плюсику уже был - ждём подтверждения
+
     // лента слотов с танками на общем фоне: начинается слева вровень с кнопкой настроек; возвращает занятую область
     Rect DrawSlots(Rect fk, float h, Color orange, Event ev)
     {
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         mine.Sort((x, y) => PlayableVariant(y.id).CompareTo(PlayableVariant(x.id)));   // слева самый крутой танк
-        const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
+        int SlotCount = SlotsOwned;   // танки занимают слоты слева направо, остальные пустые
+        int boxes = SlotCount < MaxSlots ? SlotCount + 1 : SlotCount;   // плюс один - с плюсиком
         float gap = 10f, edge = 14f;
         float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
         // фон начинается чуть левее кнопки настроек и заканчивается перед кнопкой исследований (с зазором)
         Rect back = new Rect(left - 8f, fk.y - 11f, fk.x - 17f - (left - 8f), h - (fk.y - 11f));   // вниз - до самого края экрана
-        float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - (SlotCount - 1) * gap) / SlotCount);
+        float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - (boxes - 1) * gap) / boxes);
         Rect area = new Rect(left + 3f, fk.y, back.xMax - left - 3f, fk.height);   // слоты - от левой границы кнопки настроек (3 - рамка слота)
         if (ev.type == EventType.Repaint) Fill(back, new Color(0f, 0f, 0f, 0.6f));
         var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
@@ -125,7 +131,35 @@ public class T26Hangar : MonoBehaviour
             }
             if (ev.type == EventType.MouseDown && ev.button == 0 && over) { ev.Use(); if (!sel) ChooseTank(v); }
         }
+        if (SlotCount < MaxSlots) DrawBuySlot(new Rect(area.x + SlotCount * (sw + gap), area.y, sw, area.height), h, orange, ts, ev);
         return back;
+    }
+
+    void DrawBuySlot(Rect r, float h, Color orange, GUIStyle ts, Event ev)
+    {
+        bool over = r.Contains(ev.mousePosition), can = Credits >= SlotPrice;
+        if (!over) slotAsk = false;
+        if (ev.type == EventType.Repaint)
+        {
+            Fill(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), new Color(0f, 0f, 0f, 0.4f));
+            Fill(r, over ? new Color(0.3f, 0.31f, 0.34f, 0.95f) : new Color(0.12f, 0.13f, 0.15f, 0.7f));
+            // плюсик по середине
+            float len = r.height * 0.36f, th = Mathf.Max(3f, r.height * 0.06f), cx = r.center.x, cy = r.y + r.height * 0.40f;
+            Color pc = over ? orange : new Color(1f, 1f, 1f, 0.6f);
+            Fill(new Rect(cx - len * 0.5f, cy - th * 0.5f, len, th), pc);
+            Fill(new Rect(cx - th * 0.5f, cy - len * 0.5f, th, len), pc);
+            string text = !over ? "НОВЫЙ СЛОТ" : !can ? "НУЖНО " + SlotPrice + " КР." : slotAsk ? "ТОЧНО КУПИТЬ?" : "КУПИТЬ: " + SlotPrice + " КР.";
+            Outlined(new Rect(r.x, r.y + r.height * 0.66f, r.width, r.height * 0.28f), text, ts, over && !can ? new Color(1f, 0.45f, 0.4f) : Color.white);
+        }
+        if (ev.type == EventType.MouseDown && ev.button == 0 && over)
+        {
+            ev.Use();
+            if (!can) return;
+            if (!slotAsk) { slotAsk = true; return; }
+            slotAsk = false;
+            PlayerPrefs.SetInt("T26slots", SlotsOwned + 1);
+            Credits = Credits - SlotPrice;   // сеттер сразу сохраняет и слот, и кредиты
+        }
     }
 
     // характеристики выбранного танка (под кнопкой настроек); числа те же, что в бою
