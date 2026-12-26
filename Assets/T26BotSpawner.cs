@@ -106,21 +106,20 @@ public class T26BotSpawner : MonoBehaviour
             case 1: return 25f;    // на ранг выше
             case -2: return 15f;
             case 2: return 8f;
-            case -3: return 5f;
-            case 3: return 2f;     // сильно выше - редко
-            default: return 0f;    // дальше не попадаются
+            default: return 0f;    // дальше не попадаются (Т-26 и БТ-7 не встречаются)
         }
     }
 
-    static int PickVariant(int playerRank)
+    static int PickVariant(int playerRank, int skipRank)
     {
         float total = 0f;
-        for (int v = 0; v < Rank.Length; v++) total += Weight(Rank[v] - playerRank);
+        for (int v = 0; v < Rank.Length; v++) if (Rank[v] != skipRank) total += Weight(Rank[v] - playerRank);
         float roll = Random.value * total;
         for (int v = 0; v < Rank.Length; v++)
         {
-            roll -= Weight(Rank[v] - playerRank);
-            if (roll <= 0f && Weight(Rank[v] - playerRank) > 0f) return v;
+            float w = Rank[v] != skipRank ? Weight(Rank[v] - playerRank) : 0f;
+            roll -= w;
+            if (roll <= 0f && w > 0f) return v;
         }
         return T26Hangar.Selected;
     }
@@ -129,8 +128,13 @@ public class T26BotSpawner : MonoBehaviour
     void SpawnTeams()
     {
         int mine = T26Hangar.Selected;
+        // на БТ-2 и БТ-5 в одном бою бывает либо Т-26, либо БТ-7, но не оба сразу
+        int skipRank = 0;
+        if (Rank[mine] == 2) skipRank = Random.value < 0.7f ? 4 : 1;
+        if (Rank[mine] == 3) skipRank = Random.value < 0.7f ? 1 : 4;
+
         var lineup = new List<int>();
-        for (int i = 0; i < teamSize; i++) lineup.Add(PickVariant(Rank[mine]));
+        for (int i = 0; i < teamSize; i++) lineup.Add(PickVariant(Rank[mine], skipRank));
         if (lineup.Count > 0 && !lineup.Contains(mine)) lineup[Random.Range(0, lineup.Count)] = mine;
 
         foreach (int v in lineup) Spawn(1, v);
