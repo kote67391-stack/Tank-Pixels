@@ -92,7 +92,7 @@ public class T26Hangar : MonoBehaviour
         float gap = 10f, edge = 8f;
         float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
         // фон начинается чуть левее кнопки настроек и заканчивается перед кнопкой исследований (с зазором)
-        Rect back = new Rect(left - 8f, fk.y - 3f, fk.x - 17f - (left - 8f), fk.height + 6f);
+        Rect back = new Rect(left - 8f, fk.y - 3f, fk.x - 17f - (left - 8f), h - (fk.y - 3f));   // вниз - до самого края экрана
         float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - (SlotCount - 1) * gap) / SlotCount);
         Rect area = new Rect(left + 3f, fk.y + 5f, back.xMax - left - 3f, fk.height - 10f);   // слоты - от левой границы кнопки настроек (3 - рамка слота)
         if (ev.type == EventType.Repaint) Fill(back, new Color(0f, 0f, 0f, 0.6f));
