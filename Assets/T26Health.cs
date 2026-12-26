@@ -1022,17 +1022,20 @@ namespace T26Voxel
                 wantL *= hp.TrackMul(0) * hp.EngineMul;
                 wantR *= hp.TrackMul(1) * hp.EngineMul;
             }
-            trackL = Mathf.MoveTowards(trackL, wantL, accel * dt);
-            trackR = Mathf.MoveTowards(trackR, wantR, accel * dt);
-            float fwd = (trackL + trackR) * 0.5f;
-            float yaw = (trackL - trackR) / (2f * half) * Mathf.Rad2Deg;
+            // разгон и поворот считаем отдельно: если тянуть каждую гусеницу саму по себе, то на разгоне
+            // или упёршись в обломок обе прибавляют одинаково и танк не поворачивает
+            float fwd = Mathf.MoveTowards((trackL + trackR) * 0.5f, (wantL + wantR) * 0.5f, accel * dt);
+            float turn = Mathf.MoveTowards((trackL - trackR) * 0.5f, (wantL - wantR) * 0.5f, accel * dt);
+            trackL = fwd + turn;
+            trackR = fwd - turn;
+            float yaw = turn / half * Mathf.Rad2Deg;
             t.Rotate(0f, yaw * dt, 0f);
             t.position += t.forward * fwd * dt;
             if (T26Body.Resolve(t))
             {
                 // таранишь обломок - он тяжёлый, танк замедляется
                 float drag = Mathf.Clamp01(1f - 3f * dt);
-                trackL *= drag; trackR *= drag;
+                trackL = fwd * drag + turn; trackR = fwd * drag - turn;   // тормозит только ход, поворот остаётся
             }
         }
     }
