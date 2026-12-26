@@ -29,11 +29,6 @@ public class T26BotSpawner : MonoBehaviour
     [Tooltip("Шанс, что у бота сорвёт башню (0 = никогда, 1 = всегда)")]
     public float turretBlowChance = 0.4f;
 
-    [Tooltip("Доля ботов на БТ-2 (0 = все на Т-26)")]
-    [Range(0f, 1f)] public float bt2Chance = 0.25f;
-    [Range(0f, 1f)] public float bt5Chance = 0.25f;
-    [Range(0f, 1f)] public float bt7Chance = 0.2f;
-
     [Header("Внешний вид")]
     [Tooltip("Размер кубика. Поставь такой же, как у твоего танка")]
     public float voxelSize = 0.05f;
@@ -93,8 +88,55 @@ public class T26BotSpawner : MonoBehaviour
             for (int i = 0; i < targets.Length; i++) SpawnTarget(i);
             return;
         }
-        for (int i = 0; i < teamSize - 1; i++) Spawn(0);   // один танк в твоей команде - это ты
-        for (int i = 0; i < teamSize; i++) Spawn(1);
+        SpawnTeams();
+    }
+
+    // --------------------------------------------------------- подбор по рангам
+    // ранг танка: номер = variant (Т-26, БТ-2, БТ-5, БТ-7). Ступень I - ранги 1..4,
+    // танки ступени II получат ранги 5 и выше, и подбор сам начнёт учитывать их.
+    static readonly int[] Rank = { 1, 2, 3, 4 };
+
+    // как часто встречается танк в зависимости от разницы рангов с твоим
+    static float Weight(int diff)
+    {
+        switch (diff)
+        {
+            case 0: return 40f;    // такой же, как у тебя
+            case -1: return 45f;   // на ранг ниже - часто
+            case 1: return 25f;    // на ранг выше
+            case -2: return 15f;
+            case 2: return 8f;
+            case -3: return 5f;
+            case 3: return 2f;     // сильно выше - редко
+            default: return 0f;    // дальше не попадаются
+        }
+    }
+
+    static int PickVariant(int playerRank)
+    {
+        float total = 0f;
+        for (int v = 0; v < Rank.Length; v++) total += Weight(Rank[v] - playerRank);
+        float roll = Random.value * total;
+        for (int v = 0; v < Rank.Length; v++)
+        {
+            roll -= Weight(Rank[v] - playerRank);
+            if (roll <= 0f && Weight(Rank[v] - playerRank) > 0f) return v;
+        }
+        return T26Hangar.Selected;
+    }
+
+    // обе команды получают одинаковый набор танков (вместе с твоим), чтобы бой был честным
+    void SpawnTeams()
+    {
+        int mine = T26Hangar.Selected;
+        var lineup = new List<int>();
+        for (int i = 0; i < teamSize; i++) lineup.Add(PickVariant(Rank[mine]));
+        if (lineup.Count > 0 && !lineup.Contains(mine)) lineup[Random.Range(0, lineup.Count)] = mine;
+
+        foreach (int v in lineup) Spawn(1, v);
+
+        lineup.Remove(mine);   // это место в твоей команде занимаешь ты
+        foreach (int v in lineup) Spawn(0, v);
     }
 
     // --------------------------------------------------------- полигон
@@ -322,7 +364,7 @@ public class T26BotSpawner : MonoBehaviour
         r.sharedMaterial = m;
     }
 
-    void Spawn(int team)
+    void Spawn(int team, int variant)
     {
         Transform c = center != null ? center : transform;
         Quaternion rot;
@@ -336,8 +378,7 @@ public class T26BotSpawner : MonoBehaviour
         var tank = go.AddComponent<T26Tank>();
         tank.voxelSize = voxelSize;
         tank.autoDriveFromMovement = true;
-        float vr = Random.value;
-        tank.variant = vr < bt7Chance ? 3 : (vr < bt7Chance + bt5Chance ? 2 : (vr < bt7Chance + bt5Chance + bt2Chance ? 1 : 0));   // часть ботов едет на БТ-7, БТ-5 и БТ-2
+        tank.variant = variant;
 
         var hp = go.AddComponent<T26Health>();
         hp.respawnAtStart = false;
