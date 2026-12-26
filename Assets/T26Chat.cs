@@ -122,7 +122,7 @@ namespace T26Voxel
             }
 
             const float W = 440f, LineH = 22f, Margin = 12f;
-            float x = Screen.width - W - Margin, y = Margin;
+            float x = Screen.width - W - Margin, y = T26Settings.ShowFps ? 24f : Margin;   // сверху - счётчик FPS
 
             // какие строки показывать: последние Lines, пока не погасли (при наборе - все пять)
             int start = Mathf.Max(0, msgs.Count - Lines);

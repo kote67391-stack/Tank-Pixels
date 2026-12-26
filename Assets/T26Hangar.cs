@@ -89,15 +89,16 @@ public class T26Hangar : MonoBehaviour
         var mine = new System.Collections.Generic.List<TNode>();
         foreach (var n in Nodes) if (PlayableVariant(n.id) >= 0 && Owned(n.id)) mine.Add(n);
         const int SlotCount = 5;   // слотов всегда пять; танки занимают их слева направо, остальные пустые
-        float gap = 10f, edge = 8f;
+        float gap = 10f;
         float left = T26Settings.ButtonRect.x;   // левый край ленты - точно по левой границе кнопки настроек
-        // фон начинается чуть левее кнопки настроек и заканчивается перед кнопкой исследований (с зазором)
-        Rect back = new Rect(left - 8f, fk.y - 3f, fk.x - 17f - (left - 8f), h - (fk.y - 3f));   // вниз - до самого края экрана
-        float sw = Mathf.Min(h * 0.20f, (back.xMax - left - edge - (SlotCount - 1) * gap) / SlotCount);
-        Rect area = new Rect(left + 3f, fk.y + 5f, back.xMax - left - 3f, fk.height - 10f);   // слоты - от левой границы кнопки настроек (3 - рамка слота)
+        // общий фон под слотами и кнопкой исследований: отступы слева и справа одинаковые, вниз - до края экрана
+        Rect back = new Rect(left - 8f, fk.y - 11f, Screen.width - 2f * (left - 8f), h - (fk.y - 11f));
+        // пять слотов делят всё место до кнопки исследований и стоят с ней на одной высоте (3 - рамка слота)
+        float sw = (fk.x - gap - (left + 3f) - (SlotCount - 1) * gap) / SlotCount;
+        Rect area = new Rect(left + 3f, fk.y, fk.x - gap - (left + 3f), fk.height);
         if (ev.type == EventType.Repaint) Fill(back, new Color(0f, 0f, 0f, 0.6f));
-        var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.032f) };
-        var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.014f) };
+        var ns = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.04f) };
+        var ts = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.018f) };
         for (int i = 0; i < SlotCount; i++)
         {
             Rect r = new Rect(area.x + i * (sw + gap), area.y, sw, area.height);   // i = 0 - самый левый
@@ -939,8 +940,8 @@ public class T26Hangar : MonoBehaviour
                     // меню пустое: кнопка В БОЙ в правом верхнем углу и кнопка исследований внизу справа
                     float bw2 = w * 0.17f, bh2 = h * 0.075f;
                     Rect go = new Rect(w - bw2 - m, m, bw2, bh2);
-                    float fs = h * 0.13f;
-                    Rect fk = new Rect(w - fs - m, h - fs - m, fs, fs);
+                    float fs = h * 0.16f;
+                    Rect fk = new Rect(w - fs - m - 3f, h - fs - m, fs, fs);   // справа такой же отступ, как у слотов слева
                     // кнопка РЕЖИМЫ слева от В БОЙ и выпадающий список режимов под ней
                     float mw = w * 0.13f;
                     Rect mb = new Rect(go.x - mw - 14f, m, mw, bh2);

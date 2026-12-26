@@ -286,7 +286,7 @@ namespace T26Voxel
             GUI.depth = -1100;
             st.normal.textColor = Color.white;
             st.hover.textColor = Color.white;
-            GUI.Label(new Rect(Screen.width - 130f, Screen.height - 24f, 120f, 22f), "FPS " + Mathf.RoundToInt(fps), st);
+            GUI.Label(new Rect(Screen.width - 130f, 1f, 120f, 20f), "FPS " + Mathf.RoundToInt(fps), st);
         }
     }
 }
