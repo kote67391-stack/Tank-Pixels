@@ -319,6 +319,21 @@ public static class T26Layout
 
     public static ZoneDef[] Zones(int variant)
     {
+        if (variant == 4)   // Т-50: шире и ниже БТ
+            return new[]
+            {
+                Z(-1, 0, 0f, 15f, 0f, 35f, 12f, 96f),           // нижний корпус
+                Z(-1, 0, -21.5f, 20.5f, 0f, 9f, 4f, 100f),      // крылья
+                Z(-1, 0, 21.5f, 20.5f, 0f, 9f, 4f, 100f),
+                Z(-1, 0, 0f, 25f, 0f, 34f, 8f, 70f),            // боевое отделение
+                Z(4, 0, 0f, 25f, -33f, 32f, 9f, 24f),           // двигатель сзади
+                Z(3, 0, -12.5f, 25f, -4f, 8f, 7f, 34f),         // боеукладка: борта надстройки
+                Z(3, 0, 12.5f, 25f, -4f, 8f, 7f, 34f),
+                Z(0, 0, -22.5f, 9.5f, 0.5f, 7f, 19f, 96f),      // гусеницы
+                Z(0, 0, 22.5f, 9.5f, 0.5f, 7f, 19f, 96f),
+                Z(2, 1, 0f, 8f, 2f, 34f, 16f, 37f),             // башня (локально от погона)
+                Z(1, 2, 0f, 0f, 14f, 16f, 9f, 28f),             // пушка (локально от оси)
+            };
         if (variant >= 1)
             return new[]
             {
@@ -353,6 +368,7 @@ public static class T26Layout
     // общая коробка вокруг танка (столкновения с другими танками и обломками)
     public static void Body(int variant, out Vector3 center, out Vector3 size)
     {
+        if (variant == 4) { center = new Vector3(0f, 22.5f, 0f); size = new Vector3(52f, 45f, 106f); return; }
         if (variant >= 1) { center = new Vector3(0f, 21.5f, 0f); size = new Vector3(46f, 43f, 114f); }
         else { center = new Vector3(0f, 23f, 0f); size = new Vector3(48f, 46f, 90f); }
     }
@@ -360,6 +376,12 @@ public static class T26Layout
     // твёрдый остов обломка (в нём снаряды застревают, его можно таранить)
     public static void Solids(int variant, out Vector3[] centers, out Vector3[] sizes)
     {
+        if (variant == 4)
+        {
+            centers = new[] { new Vector3(0f, 16f, 0f), new Vector3(0f, 25.5f, -4f), new Vector3(0f, 25f, -33f), new Vector3(-22.5f, 9.5f, 0.5f), new Vector3(22.5f, 9.5f, 0.5f) };
+            sizes = new[] { new Vector3(50f, 11f, 100f), new Vector3(34f, 7f, 50f), new Vector3(32f, 9f, 22f), new Vector3(7f, 19f, 96f), new Vector3(7f, 19f, 96f) };
+            return;
+        }
         if (variant >= 1)
         {
             centers = new[] { new Vector3(0f, 17.5f, 0f), new Vector3(0f, 26.5f, -4f), new Vector3(0f, 26f, -39f), new Vector3(-19.5f, 9f, 0.3f), new Vector3(19.5f, 9f, 0.3f) };
@@ -373,7 +395,8 @@ public static class T26Layout
     // коробка башни (в её локальных координатах)
     public static void TurretBox(int variant, out Vector3 center, out Vector3 size)
     {
-        if (variant == 3) { center = new Vector3(0f, 7f, -3.5f); size = new Vector3(31f, 14f, 38f); }
+        if (variant == 4) { center = new Vector3(0f, 8f, 2f); size = new Vector3(34f, 16f, 37f); }
+        else if (variant == 3) { center = new Vector3(0f, 7f, -3.5f); size = new Vector3(31f, 14f, 38f); }
         else if (variant == 2) { center = new Vector3(0f, 6.5f, 1.9f); size = new Vector3(27f, 13f, 38.5f); }
         else if (variant == 1) { center = new Vector3(0f, 6.2f, 2f); size = new Vector3(24f, 12.5f, 27.5f); }
         else { center = new Vector3(0f, 6.5f, -5f); size = new Vector3(28f, 13f, 40f); }

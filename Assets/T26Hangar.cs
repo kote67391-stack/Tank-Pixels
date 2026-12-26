@@ -60,17 +60,19 @@ public class T26Hangar : MonoBehaviour
             desc = "Развитие БТ-2: большая цилиндрическая башня с длинной пушкой 45 мм и сплошные штампованные катки. Броня до 13 мм, высокая скорость. Модули и ремонт те же." },
         new TNode { id = "bt7", name = "БТ-7", type = "Лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
             desc = "Вершина серии БТ: коническая башня, пушка 45 мм, скошенный нос. Лоб корпуса 20 мм, прочность 325. Модули и ремонт те же." },
+        new TNode { id = "t50", name = "Т-50", type = "Лёгкий танк", parent = "bt7", cost = 1800, col = 3, row = 0.85f,
+            desc = "Первый танк II ступени. Наклонная броня 37 мм, пушка 45 мм, шесть малых катков на борт, до 60 км/ч. Прочность 425." },
     };
 
-    // какие танки уже можно взять в бой: id -> вариант модели (0 = Т-26, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7)
-    static int PlayableVariant(string id) { return id == "t26" ? 0 : (id == "bt2" ? 1 : (id == "bt5" ? 2 : (id == "bt7" ? 3 : -1))); }
-    public static int Selected { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26sel", 0), 0, 3); } }
+    // какие танки уже можно взять в бой: id -> вариант модели (0 = Т-26, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7, 4 = Т-50)
+    static int PlayableVariant(string id) { return id == "t26" ? 0 : (id == "bt2" ? 1 : (id == "bt5" ? 2 : (id == "bt7" ? 3 : (id == "t50" ? 4 : -1)))); }
+    public static int Selected { get { return Mathf.Clamp(PlayerPrefs.GetInt("T26sel", 0), 0, 4); } }
 
     static TNode FindNode(string id) { foreach (var n in Nodes) if (n.id == id) return n; return null; }
     static bool Researched(string id) { return id == "t26" || PlayerPrefs.GetInt("T26res_" + id, 0) == 1; }
     public static int Xp { get { return PlayerPrefs.GetInt("T26xp", 1500); } set { PlayerPrefs.SetInt("T26xp", value); PlayerPrefs.Save(); } }
     // продажа и выкуп танков (последний оставшийся танк продать нельзя)
-    static int BuyPrice(string id) { return id == "t26" ? 2000 : id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : 0)); }
+    static int BuyPrice(string id) { return id == "t26" ? 2000 : id == "bt2" ? 5000 : (id == "bt5" ? 9000 : (id == "bt7" ? 15000 : (id == "t50" ? 22000 : 0))); }
     static int SellPrice(string id) { return BuyPrice(id) * 3 / 4; }   // возвращается 75% цены
     static bool Owned(string id) { return Researched(id) && PlayerPrefs.GetInt("T26sold_" + id, 0) == 0; }
     string sellAsk;   // какой танк ждёт подтверждения продажи
@@ -773,7 +775,7 @@ public class T26Hangar : MonoBehaviour
         // поле дерева слева, информация справа
         float ix = w * 0.70f;
         float tx0 = m, tw = ix - m * 2f, ty0 = h * 0.20f, th = h * 0.72f;
-        // все танки одной ступени: столбиком снизу вверх (внизу Т-26), col - порядок изучения
+        // ступень I - столбиком снизу вверх (внизу Т-26), ступень II правее; col - порядок изучения
         float nw = tw * 0.25f, nh = h * 0.125f;
         float NodeY(int order) { return ty0 + h * 0.03f + (th - nh - h * 0.03f) * (1f - order / 3f); }
         Rect NodeRect(TNode n) { return new Rect(tx0 + tw * n.row - nw * 0.5f, NodeY(n.col), nw, nh); }
@@ -787,10 +789,13 @@ public class T26Hangar : MonoBehaviour
                 TNode pn = FindNode(n.parent);
                 Rect a = NodeRect(pn), b = NodeRect(n);
                 Color lc = Researched(n.id) ? orange : (Researched(pn.id) ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.2f));
-                Fill(new Rect(a.center.x - 1.5f, b.yMax, 3f, a.y - b.yMax), lc);
+                if (n.col == pn.col) Fill(new Rect(a.xMax, a.center.y - 1.5f, b.x - a.xMax, 3f), lc);   // переход на следующую ступень - вбок
+                else Fill(new Rect(a.center.x - 1.5f, b.yMax, 3f, a.y - b.yMax), lc);
             }
             Outlined(new Rect(tx0, (NodeY(1) + NodeY(2) + nh) * 0.5f - h * 0.0175f, nw, h * 0.035f), "СТУПЕНЬ I",   // слева, между БТ-2 и БТ-5
                 small, new Color(1f, 1f, 1f, 0.55f));
+            Rect second = NodeRect(FindNode("t50"));
+            Outlined(new Rect(second.x, second.yMax + 4f, nw, h * 0.035f), "СТУПЕНЬ II", small, new Color(1f, 1f, 1f, 0.55f));
         }
 
         // танки

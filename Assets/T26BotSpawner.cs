@@ -92,15 +92,15 @@ public class T26BotSpawner : MonoBehaviour
     }
 
     // --------------------------------------------------------- подбор танков в бой
-    // уровень танка = variant: 0 Т-26, 1 БТ-2, 2 БТ-5, 3 БТ-7
-    const int TopTank = 3;
+    // уровень танка = variant: 0 Т-26, 1 БТ-2, 2 БТ-5, 3 БТ-7, 4 Т-50 (ступень II)
+    const int TopTank = 4;
     const float OneTankBattle = 0.25f;   // доля боёв, где все на одном танке
 
     // обе команды получают одинаковый набор танков (вместе с твоим), чтобы бой был честным
     void SpawnTeams()
     {
         int mine = T26Hangar.Selected;
-        // основной соперник: сосед по уровню, чаще тот, что ниже (на БТ-7 - это БТ-5)
+        // основной соперник: сосед по уровню, чаще тот, что ниже (на БТ-7 - это БТ-5, на Т-50 - БТ-7)
         int main = mine == 0 ? 1 : (mine == TopTank ? TopTank - 1 : (Random.value < 0.7f ? mine - 1 : mine + 1));
 
         var lineup = new List<int>();
@@ -111,9 +111,9 @@ public class T26BotSpawner : MonoBehaviour
         }
         else
         {
-            // Т-26 и БТ-7 в одном бою не встречаются
-            int skip = main == 0 || mine == 0 ? TopTank : (main == TopTank || mine == TopTank ? 0 : (Random.value < 0.5f ? 0 : TopTank));
-            for (int i = 0; i < teamSize; i++) lineup.Add(PickTank(mine, main, skip));
+            // в одном бою танки не дальше двух уровней друг от друга (Т-26 с БТ-7 и БТ-2 с Т-50 не встречаются)
+            int low = Random.Range(Mathf.Max(0, Mathf.Max(mine, main) - 2), Mathf.Min(Mathf.Min(mine, main), TopTank - 2) + 1);
+            for (int i = 0; i < teamSize; i++) lineup.Add(PickTank(mine, main, low));
             if (lineup.Count > 0 && !lineup.Contains(mine)) lineup[Random.Range(0, lineup.Count)] = mine;
         }
 
@@ -125,13 +125,13 @@ public class T26BotSpawner : MonoBehaviour
     }
 
     // в основном основной соперник, потом такой же танк, как у тебя, остальные редко
-    static int PickTank(int mine, int main, int skip)
+    static int PickTank(int mine, int main, int low)
     {
         var w = new float[TopTank + 1];
         float total = 0f;
         for (int v = 0; v <= TopTank; v++)
         {
-            w[v] = v == skip || Mathf.Abs(v - mine) > 2 ? 0f : (v == main ? 60f : (v == mine ? 30f : 8f));
+            w[v] = v < low || v > low + 2 ? 0f : (v == main ? 60f : (v == mine ? 30f : 8f));
             total += w[v];
         }
         float roll = Random.value * total;
@@ -154,6 +154,7 @@ public class T26BotSpawner : MonoBehaviour
         new Target { dist = 65f, side = 14f, yaw = 90f, variant = 2 },
         new Target { dist = 75f, side = -8f, yaw = 180f, variant = 1 },
         new Target { dist = 45f, side = -16f, yaw = 120f, variant = 3 },
+        new Target { dist = 55f, side = 20f, yaw = 135f, variant = 4 },
     };
     const float TargetRespawn = 9f;
 

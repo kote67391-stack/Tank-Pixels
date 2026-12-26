@@ -205,7 +205,14 @@ public class TrackPath
 
     public TrackPath(int variant)
     {
-        if (variant == 3) InitBT7(); else if (variant == 2) InitBT5(); else if (variant == 1) InitBT2(); else InitT26();
+        if (variant == 4) InitT50(); else if (variant == 3) InitBT7(); else if (variant == 2) InitBT5(); else if (variant == 1) InitBT2(); else InitT26();
+    }
+
+    void InitT50()
+    {
+        int gi;
+        T50Design.BuildPath(Z, Y, out gi);
+        Finish(gi);
     }
 
     void InitBT7()
@@ -705,8 +712,8 @@ public class T26Tank : MonoBehaviour
 
     // половина колеи (для расчёта скоростей гусениц при повороте)
     public float TrackHalfWidth { get { return TrackXu * voxelSize; } }
-    float TrackXu { get { return variant == 3 ? BT7Design.TrackX : variant == 2 ? BT5Design.TrackX : (variant == 1 ? BT2Design.TrackX : T26Design.TrackX); } }
-    float WheelXu { get { return variant == 3 ? BT7Design.WheelX : variant == 2 ? BT5Design.WheelX : (variant == 1 ? BT2Design.WheelX : T26Design.WheelX); } }
+    float TrackXu { get { return variant == 4 ? T50Design.TrackX : variant == 3 ? BT7Design.TrackX : variant == 2 ? BT5Design.TrackX : (variant == 1 ? BT2Design.TrackX : T26Design.TrackX); } }
+    float WheelXu { get { return variant == 4 ? T50Design.WheelX : variant == 3 ? BT7Design.WheelX : variant == 2 ? BT5Design.WheelX : (variant == 1 ? BT2Design.WheelX : T26Design.WheelX); } }
 
     public Transform Turret { get; private set; }
     public Transform Gun { get; private set; }
@@ -795,12 +802,13 @@ public class T26Tank : MonoBehaviour
         bool bt = variant >= 1;
         bool b5 = variant == 2;
         bool b7 = variant == 3;
-        Vector3 turretAbs = b7 ? BT7Design.TurretPivot : b5 ? BT5Design.TurretPivot : (bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2));
-        Vector3 gunAbs = b7 ? BT7Design.GunPivot : b5 ? BT5Design.GunPivot : (bt ? BT2Design.GunPivot : new Vector3(0, 38, 18));
-        float muzzleZ = b7 ? BT7Design.MuzzleZ : b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
+        bool t50 = variant == 4;
+        Vector3 turretAbs = t50 ? T50Design.TurretPivot : b7 ? BT7Design.TurretPivot : b5 ? BT5Design.TurretPivot : (bt ? BT2Design.TurretPivot : new Vector3(0, 31, 2));
+        Vector3 gunAbs = t50 ? T50Design.GunPivot : b7 ? BT7Design.GunPivot : b5 ? BT5Design.GunPivot : (bt ? BT2Design.GunPivot : new Vector3(0, 38, 18));
+        float muzzleZ = t50 ? T50Design.MuzzleZ : b7 ? BT7Design.MuzzleZ : b5 ? BT5Design.MuzzleZ : (bt ? BT2Design.MuzzleZ : 26.5f);
 
         // корпус
-        Func<VoxelModel> hull = b7 ? (Func<VoxelModel>)BT7Design.BuildHull : b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull);
+        Func<VoxelModel> hull = t50 ? (Func<VoxelModel>)T50Design.BuildHull : b7 ? (Func<VoxelModel>)BT7Design.BuildHull : b5 ? (Func<VoxelModel>)BT5Design.BuildHull : (bt ? (Func<VoxelModel>)BT2Design.BuildHull : T26Design.BuildHull);
         MakePart("Hull", modelRoot, () => T26Parts.WithoutStowage(hull(), variant), Vector3.zero, Vector3.zero, mat);
         // ящики на крыльях - отдельные детали (при взрыве отрываются)
         foreach (int[] box in T26Parts.Stowage(variant))
@@ -811,8 +819,8 @@ public class T26Tank : MonoBehaviour
         }
 
         // башня и пушка
-        Transform turret = MakePart("Turret", modelRoot, b7 ? (Func<VoxelModel>)BT7Design.BuildTurret : b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);
-        Transform gun = MakePart("Gun", turret, b7 ? (Func<VoxelModel>)BT7Design.BuildGun : b5 ? (Func<VoxelModel>)BT5Design.BuildGun : (bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun), gunAbs, gunAbs - turretAbs, mat);
+        Transform turret = MakePart("Turret", modelRoot, t50 ? (Func<VoxelModel>)T50Design.BuildTurret : b7 ? (Func<VoxelModel>)BT7Design.BuildTurret : b5 ? (Func<VoxelModel>)BT5Design.BuildTurret : (bt ? (Func<VoxelModel>)BT2Design.BuildTurret : T26Design.BuildTurret), turretAbs, turretAbs, mat);
+        Transform gun = MakePart("Gun", turret, t50 ? (Func<VoxelModel>)T50Design.BuildGun : b7 ? (Func<VoxelModel>)BT7Design.BuildGun : b5 ? (Func<VoxelModel>)BT5Design.BuildGun : (bt ? (Func<VoxelModel>)BT2Design.BuildGun : T26Design.BuildGun), gunAbs, gunAbs - turretAbs, mat);
         var muzzle = new GameObject("Muzzle").transform;
         muzzle.SetParent(gun, false);
         muzzle.localPosition = new Vector3(0, 0, muzzleZ * vs);
@@ -824,7 +832,16 @@ public class T26Tank : MonoBehaviour
         Mesh btSmall1 = null, btSmall2 = null, btBig = null;
         float[] wCZ = null, wCY = null;
         float edgeS1 = 0f, edgeS2 = 0f, edgeBig = 0f;
-        if (b7)
+        if (t50)
+        {
+            btSmall1 = CachedMesh("T50Sprocket", T50Design.BuildSprocket, Vector3.zero);
+            btSmall2 = CachedMesh("T50Idler", T50Design.BuildIdler, Vector3.zero);
+            btBig = CachedMesh("T50RoadWheel", T50Design.BuildRoadDisc, Vector3.zero);
+            rollerMesh = CachedMesh("T50Roller", T50Design.BuildRoller, Vector3.zero);
+            wCZ = T50Design.CZ; wCY = T50Design.CY;
+            edgeS1 = T50Design.SprocketEdge; edgeS2 = T50Design.IdlerEdge; edgeBig = T50Design.BigEdge;
+        }
+        else if (b7)
         {
             btSmall1 = CachedMesh("B7Sprocket", BT7Design.BuildSprocket, Vector3.zero);
             btSmall2 = CachedMesh("B7Idler", BT7Design.BuildIdler, Vector3.zero);
@@ -869,6 +886,9 @@ public class T26Tank : MonoBehaviour
                 AddWheel(holder, btSmall2, mat, side, sg, wCZ[last], wCY[last], edgeS2);        // направляющее (спереди)
                 for (int i = 1; i < last; i++)
                     AddWheel(holder, btBig, mat, side, sg, wCZ[i], wCY[i], edgeBig);
+                if (t50)
+                    for (int i = 0; i < T50Design.RollerZ.Length; i++)
+                        AddWheel(holder, rollerMesh, mat, side, sg, T50Design.RollerZ[i], T50Design.RollerY[i], T50Design.RollerEdge);
             }
             else
             {
@@ -898,6 +918,7 @@ public class T26Tank : MonoBehaviour
                 go.transform.SetParent(holder, false);
                 go.AddComponent<MeshFilter>().sharedMesh = linkMesh;
                 go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                if (t50) go.transform.localScale = new Vector3(1.4f, 1f, 1f);   // гусеница Т-50 шире: 7 вокселей
                 links[side][i] = go.transform;
             }
             phase[side] = 0f;
@@ -1083,7 +1104,13 @@ public class T26Tank : MonoBehaviour
         sTopEnd = path.TopEndS;
         sFrontGround = path.FrontGroundS;
         float p2z = path.Z[1], p2y = path.Y[1];
-        if (variant == 3)
+        if (variant == 4)
+        {
+            // Т-50: верхняя ветка падает на шесть малых катков
+            chainZ = new float[] { p2z, p2z + 8f, -28f, 34f, 43f, 50f, 57f, 160f };
+            chainY = new float[] { p2y, 13f, 10.6f, 10.6f, 10f, 5f, 0.9f, 0.9f };
+        }
+        else if (variant == 3)
         {
             // БТ-7: провисшая ветка на катках, перед танком валяются звенья
             chainZ = new float[] { p2z, p2z + 8f, -34f, 32f, 42f, 49f, 56f, 160f };

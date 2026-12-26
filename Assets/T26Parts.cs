@@ -19,6 +19,12 @@ namespace T26Voxel
         {
             var list = new List<int[]>();
             int[] zs; int y0, y1;
+            if (variant == 4)   // Т-50: один ящик с инструментом на правом крыле (двумя половинами)
+            {
+                list.Add(new[] { 21, 24, -38, 26, 28, -31 });
+                list.Add(new[] { 21, 24, -31, 26, 28, -24 });
+                return list.ToArray();
+            }
             if (variant == 3) { zs = new[] { -31, -19, -5, 5, 20 }; y0 = 24; y1 = 31; }      // БТ-7: по 4 ящика на борт
             else if (variant == 2) { zs = new[] { -34, -24, -12 }; y0 = 28; y1 = 30; }        // БТ-5: по 2 ящика на борт
             else return list.ToArray();
@@ -122,7 +128,7 @@ namespace T26Voxel
             for (int i = 0; i < plates; i++)
                 Throw(Block("Plate", PrimitiveType.Cube, Random.value < 0.6f ? olive : rust,
                             new Vector3(Random.Range(0.2f, 0.45f), 0.04f, Random.Range(0.15f, 0.35f)) * k), wreck, center, k, groundY, 0.02f * k, life);
-            if (variant >= 2) Throw(   // выхлопные трубы есть у БТ-5 и БТ-7
+            if (variant == 2 || variant == 3) Throw(   // выхлопные трубы есть у БТ-5 и БТ-7
                 Block("Pipe", PrimitiveType.Cube, rust, new Vector3(0.08f, 0.08f, Random.Range(0.45f, 0.7f)) * k), wreck, center, k, groundY, 0.04f * k, life);
 
             // заклёпки и болты - мелочь, долго не лежит

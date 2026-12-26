@@ -172,7 +172,7 @@ namespace T26Voxel
     //   рикошет    - такая же, но меньше и вытянута вдоль полёта, дальше по ходу тонкая царапина
     public static class T26Dents
     {
-        static readonly VoxelModel[] hullMs = new VoxelModel[4], turretMs = new VoxelModel[4], gunMs = new VoxelModel[4];
+        static readonly VoxelModel[] hullMs = new VoxelModel[5], turretMs = new VoxelModel[5], gunMs = new VoxelModel[5];
         static readonly Vector3 PivotHull = Vector3.zero, PivotTurret = new Vector3(0f, 31f, 2f), PivotGun = new Vector3(0f, 7f, 16f);
 
         struct P { public float h, w, jx, jy; public int pal; }
@@ -248,20 +248,20 @@ namespace T26Voxel
         public static GameObject Make(T26HitResult kind, int partKind, Transform part, Vector3 hitWorld, Vector3 dirWorld, Material mat, float vs, int variant = 0)
         {
             VoxelModel m; Vector3 pivot;
-            int vi = Mathf.Clamp(variant, 0, 3);
+            int vi = Mathf.Clamp(variant, 0, 4);
             if (partKind == 1)
             {
-                if (turretMs[vi] == null) turretMs[vi] = vi == 3 ? BT7Design.BuildTurret() : vi == 2 ? BT5Design.BuildTurret() : (vi == 1 ? BT2Design.BuildTurret() : T26Design.BuildTurret());
-                m = turretMs[vi]; pivot = vi == 3 ? BT7Design.TurretPivot : vi == 2 ? BT5Design.TurretPivot : (vi == 1 ? BT2Design.TurretPivot : PivotTurret);
+                if (turretMs[vi] == null) turretMs[vi] = vi == 4 ? T50Design.BuildTurret() : vi == 3 ? BT7Design.BuildTurret() : vi == 2 ? BT5Design.BuildTurret() : (vi == 1 ? BT2Design.BuildTurret() : T26Design.BuildTurret());
+                m = turretMs[vi]; pivot = vi == 4 ? T50Design.TurretPivot : vi == 3 ? BT7Design.TurretPivot : vi == 2 ? BT5Design.TurretPivot : (vi == 1 ? BT2Design.TurretPivot : PivotTurret);
             }
             else if (partKind == 2)
             {
-                if (gunMs[vi] == null) gunMs[vi] = vi == 3 ? BT7Design.BuildGun() : vi == 2 ? BT5Design.BuildGun() : (vi == 1 ? BT2Design.BuildGun() : T26Design.BuildGun());
-                m = gunMs[vi]; pivot = vi == 3 ? BT7Design.GunPivot : vi == 2 ? BT5Design.GunPivot : (vi == 1 ? BT2Design.GunPivot : PivotGun);
+                if (gunMs[vi] == null) gunMs[vi] = vi == 4 ? T50Design.BuildGun() : vi == 3 ? BT7Design.BuildGun() : vi == 2 ? BT5Design.BuildGun() : (vi == 1 ? BT2Design.BuildGun() : T26Design.BuildGun());
+                m = gunMs[vi]; pivot = vi == 4 ? T50Design.GunPivot : vi == 3 ? BT7Design.GunPivot : vi == 2 ? BT5Design.GunPivot : (vi == 1 ? BT2Design.GunPivot : PivotGun);
             }
             else
             {
-                if (hullMs[vi] == null) hullMs[vi] = vi == 3 ? BT7Design.BuildHull() : vi == 2 ? BT5Design.BuildHull() : (vi == 1 ? BT2Design.BuildHull() : T26Design.BuildHull());
+                if (hullMs[vi] == null) hullMs[vi] = vi == 4 ? T50Design.BuildHull() : vi == 3 ? BT7Design.BuildHull() : vi == 2 ? BT5Design.BuildHull() : (vi == 1 ? BT2Design.BuildHull() : T26Design.BuildHull());
                 m = hullMs[vi]; pivot = PivotHull;
             }
 
@@ -1000,14 +1000,14 @@ namespace T26Voxel
     }
 
     // ------------------------------------------------------------------ характеристики танков, близкие к настоящим
-    // Порядок: 0 = Т-26 обр. 1933, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7
+    // Порядок: 0 = Т-26 обр. 1933, 1 = БТ-2, 2 = БТ-5, 3 = БТ-7, 4 = Т-50
     public static class T26Specs
     {
         // максимальная скорость на гусеницах по шоссе, км/ч
-        public static float SpeedKmh(int variant) { return variant == 0 ? 31f : 52f; }
+        public static float SpeedKmh(int variant) { return variant == 4 ? 60f : variant == 0 ? 31f : 52f; }
         public static float Speed(int variant) { return SpeedKmh(variant) / 3.6f; }   // м/с
         // перезарядка, с: 45-мм 20-К до 12 выстр./мин, 37-мм Б-3 у БТ-2 около 10 выстр./мин
-        public static float Reload(int variant) { return variant == 1 ? 6f : 5f; }
+        public static float Reload(int variant) { return variant == 4 ? 4.5f : variant == 1 ? 6f : 5f; }
     }
 
     public static class T26Drive
@@ -1153,8 +1153,9 @@ namespace T26Voxel
         static readonly float[] ArmorT26 = { 15f, 15f, 15f, 10f, 15f, 10f };
         static readonly float[] ArmorBT2 = { 13f, 13f, 13f, 6f, 13f, 10f };
         static readonly float[] ArmorBT7 = { 20f, 15f, 13f, 10f, 15f, 10f };
+        static readonly float[] ArmorT50 = { 37f, 37f, 25f, 15f, 37f, 15f };
         // броня танка для ангара: {лоб, борт, корма, крыша, башня, крыша башни}, мм
-        public static float[] ArmorFor(int variant) { return variant == 3 ? ArmorBT7 : variant >= 1 ? ArmorBT2 : ArmorT26; }
+        public static float[] ArmorFor(int variant) { return variant == 4 ? ArmorT50 : variant == 3 ? ArmorBT7 : variant >= 1 ? ArmorBT2 : ArmorT26; }
 
         const float TrackPlate = 6f;   // траки - тонкий металл, не броня
         [Tooltip("Если снаряд попал под углом к нормали больше этого (градусов) - рикошет")]
@@ -1281,7 +1282,7 @@ namespace T26Voxel
 
         // прочность зависит от танка: Т-26 - как в инспекторе (100), БТ-2 - 175, БТ-5 - 260, БТ-7 - 325
         float baseMaxHealth = 100f;
-        public static float HpFor(int variant, float t26Hp) { return variant == 3 ? 325f : variant == 2 ? 260f : (variant == 1 ? 175f : t26Hp); }
+        public static float HpFor(int variant, float t26Hp) { return variant == 4 ? 425f : variant == 3 ? 325f : variant == 2 ? 260f : (variant == 1 ? 175f : t26Hp); }
 
         void LateUpdate()
         {
