@@ -1288,7 +1288,7 @@ namespace T26Voxel
 
         // прочность зависит от танка: Т-26 - как в инспекторе (100), БТ-2 - 175, БТ-5 - 260, БТ-7 - 325
         float baseMaxHealth = 100f;
-        public static float HpFor(int variant, float t26Hp) { return variant == 4 ? 425f : variant == 3 ? 325f : variant == 2 ? 260f : (variant == 1 ? 175f : t26Hp); }
+        public static float HpFor(int variant, float t26Hp) { return variant == 4 ? 370f : variant == 3 ? 325f : variant == 2 ? 260f : (variant == 1 ? 175f : t26Hp); }
 
         void LateUpdate()
         {
