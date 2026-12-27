@@ -60,7 +60,7 @@ public class T26Hangar : MonoBehaviour
             desc = "Развитие БТ-2: большая цилиндрическая башня с длинной пушкой 45 мм и сплошные штампованные катки. Броня до 13 мм, высокая скорость. Модули и ремонт те же." },
         new TNode { id = "bt7", name = "БТ-7", type = "Лёгкий танк", parent = "bt5", cost = 1200, col = 3, row = 0.5f,
             desc = "Вершина серии БТ: коническая башня, пушка 45 мм, скошенный нос. Лоб корпуса 20 мм, прочность 325. Модули и ремонт те же." },
-        new TNode { id = "t50", name = "Т-50", type = "Лёгкий танк", parent = "bt7", cost = 1800, col = 3, row = 0.85f,
+        new TNode { id = "t50", name = "Т-50", type = "Лёгкий танк", parent = "bt7", cost = 1800, col = 4, row = 0.5f,
             desc = "Первый танк II ступени. Наклонная броня 37 мм, пушка 45 мм, шесть малых катков на борт, до 60 км/ч. Прочность 370." },
     };
 
@@ -775,9 +775,9 @@ public class T26Hangar : MonoBehaviour
         // поле дерева слева, информация справа
         float ix = w * 0.70f;
         float tx0 = m, tw = ix - m * 2f, ty0 = h * 0.20f, th = h * 0.72f;
-        // ступень I - столбиком снизу вверх (внизу Т-26), ступень II правее; col - порядок изучения
-        float nw = tw * 0.25f, nh = h * 0.125f;
-        float NodeY(int order) { return ty0 + h * 0.03f + (th - nh - h * 0.03f) * (1f - order / 3f); }
+        // все танки столбиком снизу вверх (внизу Т-26, ступень II - на самом верху); col - порядок изучения
+        float nw = tw * 0.25f, nh = h * 0.115f;
+        float NodeY(int order) { return ty0 + (th - nh) * (1f - order / 4f); }
         Rect NodeRect(TNode n) { return new Rect(tx0 + tw * n.row - nw * 0.5f, NodeY(n.col), nw, nh); }
 
         // линии между танками
@@ -789,13 +789,12 @@ public class T26Hangar : MonoBehaviour
                 TNode pn = FindNode(n.parent);
                 Rect a = NodeRect(pn), b = NodeRect(n);
                 Color lc = Researched(n.id) ? orange : (Researched(pn.id) ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.2f));
-                if (n.col == pn.col) Fill(new Rect(a.xMax, a.center.y - 1.5f, b.x - a.xMax, 3f), lc);   // переход на следующую ступень - вбок
-                else Fill(new Rect(a.center.x - 1.5f, b.yMax, 3f, a.y - b.yMax), lc);
+                Fill(new Rect(a.center.x - 1.5f, b.yMax, 3f, a.y - b.yMax), lc);
             }
             Outlined(new Rect(tx0, (NodeY(1) + NodeY(2) + nh) * 0.5f - h * 0.0175f, nw, h * 0.035f), "СТУПЕНЬ I",   // слева, между БТ-2 и БТ-5
                 small, new Color(1f, 1f, 1f, 0.55f));
-            Rect second = NodeRect(FindNode("t50"));
-            Outlined(new Rect(second.x, second.yMax + 4f, nw, h * 0.035f), "СТУПЕНЬ II", small, new Color(1f, 1f, 1f, 0.55f));
+            Outlined(new Rect(tx0, NodeY(4) + nh * 0.5f - h * 0.0175f, nw, h * 0.035f), "СТУПЕНЬ II",   // слева, напротив Т-50
+                small, new Color(1f, 1f, 1f, 0.55f));
         }
 
         // танки
