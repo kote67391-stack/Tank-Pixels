@@ -1146,14 +1146,20 @@ namespace T26Voxel
         public int hitsToBreak = 3;
 
         [Header("Броня")]
-        // Реальная толщина брони в мм (справочные данные), по танкам. Порядок значений:
-        // лоб, борт, корма, крыша корпуса, башня (все стороны), крыша башни.
-        //   Т-26 обр. 1933: корпус 15/15/15, крыша 10, башня 15, крыша башни 10
-        //   БТ-2 и БТ-5:    корпус 13/13/13, крыша 6,  башня 13, крыша башни 10
+        // Толщина брони в мм и наклон листов в градусах от вертикали (справочные данные). Порядок толщин:
+        // лоб, борт, корма, крыша корпуса, лоб башни, крыша башни.
+        //   Т-26 обр. 1933: корпус 15/15/15, крыша 10, башня 15, крыша башни 10, листы считаем вертикальными
+        //   БТ-2 и БТ-5:    корпус 13/13/10, крыша 10, башня 13, крыша башни 10, вертикальные
+        //   БТ-7:           корпус 20/15/13 (лоб 18, корма 10), крыша 10, башня 15/15/13, крыша башни 10
+        //   Т-50:           корпус 37/37/37 (лоб 50, борт 40, корма 10), крыша 15, башня 37 (борт 20, корма 15)
         static readonly float[] ArmorT26 = { 15f, 15f, 15f, 10f, 15f, 10f };
-        static readonly float[] ArmorBT2 = { 13f, 13f, 13f, 6f, 13f, 10f };
+        static readonly float[] ArmorBT2 = { 13f, 13f, 10f, 10f, 13f, 10f };
         static readonly float[] ArmorBT7 = { 20f, 15f, 13f, 10f, 15f, 10f };
-        static readonly float[] ArmorT50 = { 37f, 37f, 25f, 15f, 37f, 15f };
+        static readonly float[] ArmorT50 = { 37f, 37f, 37f, 15f, 37f, 15f };
+        // наклоны: лоб, борт, корма корпуса; лоб, борт, корма башни
+        static readonly float[] SlopeNone = { 0f, 0f, 0f, 0f, 0f, 0f };
+        static readonly float[] SlopeBT7 = { 18f, 0f, 10f, 0f, 0f, 0f };
+        static readonly float[] SlopeT50 = { 50f, 40f, 10f, 0f, 20f, 15f };
         // броня танка для ангара: {лоб, борт, корма, крыша, башня, крыша башни}, мм
         public static float[] ArmorFor(int variant) { return variant == 4 ? ArmorT50 : variant == 3 ? ArmorBT7 : variant >= 1 ? ArmorBT2 : ArmorT26; }
 
@@ -1493,16 +1499,29 @@ namespace T26Voxel
         }
 
         // ---- броня
-        // Толщина брони в точке попадания: зависит от стороны (лоб/борт/корма/крыша) и от модуля
-        float ArmorAt(int module, Vector3 point, Vector3 normal)
+        // Лист брони в точке попадания: толщина и "настоящая" нормаль с учётом наклона
+        // (коробки попаданий прямые, поэтому наклон добавляем здесь)
+        float ArmorAt(int module, RaycastHit hit, out Vector3 plate)
         {
+            plate = hit.normal;
             if (module == ModTrack) return TrackPlate;
-            float[] t = ArmorFor(tank != null ? tank.variant : 0);
-            if (normal.y > 0.7f) return module == ModTurret ? t[5] : t[3];
-            if (module == ModTurret) return t[4];
-            Vector3 l = transform.InverseTransformPoint(point);
-            bool side = Mathf.Abs(l.x) > Mathf.Abs(l.z) * 0.5f;
-            return side ? t[1] : (l.z >= 0f ? t[0] : t[2]);
+            int v = tank != null ? tank.variant : 0;
+            float[] t = ArmorFor(v);
+            bool turret = tank != null && tank.Turret != null && hit.collider.transform.IsChildOf(tank.Turret);
+            if (hit.normal.y > 0.7f) return turret ? t[5] : t[3];
+
+            Transform frame = turret ? tank.Turret : transform;
+            Vector3 n = frame.InverseTransformDirection(hit.normal);
+            bool side = Mathf.Abs(n.x) > Mathf.Abs(n.z);
+            int face = side ? 1 : (n.z >= 0f ? 0 : 2);   // 0 лоб, 1 борт, 2 корма
+
+            float[] slopes = v == 4 ? SlopeT50 : v == 3 ? SlopeBT7 : SlopeNone;
+            float s = slopes[(turret ? 3 : 0) + face] * Mathf.Deg2Rad;
+            Vector3 axis = side ? new Vector3(Mathf.Sign(n.x), 0f, 0f) : new Vector3(0f, 0f, face == 0 ? 1f : -1f);
+            plate = frame.TransformDirection(axis * Mathf.Cos(s) + Vector3.up * Mathf.Sin(s));
+
+            if (!turret) return t[face];
+            return v == 3 && face == 2 ? 13f : t[4];
         }
 
         // Попадание снаряда: угол, приведённая броня, пробитие. Урон и модули страдают только при пробитии.
@@ -1510,12 +1529,13 @@ namespace T26Voxel
         {
             if (IsDead || Time.time < invulnUntil) return T26HitResult.Ignored;
 
-            float angle = Vector3.Angle(-shellDir, hit.normal);   // 0 = точно в лоб по нормали, 90 = вскользь
+            Vector3 plate;
+            float armor = ArmorAt(module, hit, out plate);
+            float angle = Vector3.Angle(-shellDir, plate);   // 0 = точно по нормали листа, 90 = вскользь
             T26HitResult res;
             if (angle > ricochetAngle) res = T26HitResult.Ricochet;
             else
             {
-                float armor = ArmorAt(module, hit.point, hit.normal);
                 float effective = armor / Mathf.Max(0.25f, Mathf.Cos(angle * Mathf.Deg2Rad));   // под углом броня "толще"
                 float roll = pen * Random.Range(0.9f, 1.1f);
                 res = roll >= effective ? T26HitResult.Penetrated : T26HitResult.NoPen;
